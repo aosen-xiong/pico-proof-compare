@@ -78,11 +78,12 @@ these two auxiliary invariants.
 Agda 2.9.0 checks the 46 Phase 1 results in safe mode and all 212 adaptation
 equations. Run `make agda` and `python3 benchmarks/compare-agda.py`.
 
-AnTT at 3237c14 checks 354 declarations on macOS arm64 with zero holes.
-The new Override module proves four results from Properties.v. The mapping
-records those four separately from the pre-existing snapshot, whose prior
-coverage is described in [NEXT-STAGE.md](antt/NEXT-STAGE.md). The callee
-frame and full statement preservation remain open. Use `make antt-native`
-for a fresh check or `make antt` with both kernels on Linux.
+AnTT at 3237c14 checks 379 declarations in 13 modules on macOS arm64
+with zero holes. Frames and Calls prove the callee configuration for both
+call rules and arbitrary override chains. Seven new Rocq results are mapped,
+bringing the audited AnTT column to eleven. See [NEXT-STAGE.md](antt/NEXT-STAGE.md)
+for earlier coverage. Statement preservation remains the sole premise of
+Calls.no_mutation_given_preservation. The four state theorems remain open.
+Use `make antt-native` locally or `make antt` with both kernels on Linux.
 
 Isabelle/HOL has an unchecked starter. F* is scheduled after the other six systems.

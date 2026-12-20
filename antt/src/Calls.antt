@@ -1,0 +1,304 @@
+from pico.Syntax use q, Mut, Imm, RDM, RO, Lost, Bot, q_r, Imm_r, Mut_r, qualified_type, class_table, heap, value, Iot, Null_a, Loc, runtime_type, s_env, r_env, method_def, class_def, method_scope, SCall, stmt
+from pico.ViewpointAdaptation use vpa_mutability_tt_abstract_state, vpa_mutability_tt_readonly_state, vpa_mutability_qq_abstract_state, vpa_mutability_qq_readonly_state, vpa_mutability_runtime
+from pico.Subtyping use qualified_type_subtype, qualified_type_subtype_q_subtype, qualified_type_subtype_base_subtype, base_trans, q_subtype, q_refl, q_rd, q_bot, base_subtype, base_subtype_domain, find_class
+from pico.Bigstep use typed_at, qualifier_typable_context, widen, r_type, typed_value, wf_r_config, wf_heap, wf_renv, frame, r_basetype, r_muttype, corr, runtime_lookup_list_preserves_typing, runtime_lookup_list_preserves_wf_values, Forall2_length, member, eval_stmt, MUTATIONEXP
+from std.Bool use Bool, true, false
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl, subst, sym
+from std.Logic use ◌≢◌, ◌⊎◌, inl, inr
+from pico.Helpers use Forall_cons, Forall2, Forall2_nil, Forall2_cons, Forall2_nth_error, gget_Some, runtime_getVal, runtime_lookup_list, runtime_getObj_dom, static_getType, static_getType_list
+from pico.Typing use wf_class_table, wf_senv, stmt_typing_wf_env, FindMethodWithName, get_this_qualified_type, stmt_typing, ST_Call, ST_Call_readonly_state, wf_method, wf_method_receiver_class
+from pico.Dispatch use method_lookup_in_wellformed_inherited, senv_var_domain
+from pico.Targets use base_object, method_body_well_typed_by_find, runtime_call_signature_refines, runtime_value_base_subtype
+from pico.Safety use extract_receiver_from_wf_config, CallFrame, Preservation, no_mutation_given_preservation_and_frames
+from pico.Frames use refinement_preserves_callee_frame
+from std.List use List, ◌∷◌
+from Prim.Native.Nat use zero
+
+abbrev pub view : Bool → qualified_type → qualified_type → qualified_type
+view false = vpa_mutability_tt_abstract_state
+view true = vpa_mutability_tt_readonly_state
+
+abbrev viewQ : Bool → q → q → q
+viewQ false = vpa_mutability_qq_abstract_state
+viewQ true = vpa_mutability_qq_readonly_state
+
+-- An argument is either inaccessible, context independent, or relative to the receiver.
+view_cases : (m : Bool) (p z : q) → (viewQ m p z ≡ Lost) ⊎
+  (((viewQ m p z ≡ z) × (z ≢ RDM)) ⊎ ((viewQ m p z ≡ p) × ((z ≡ RDM) × (p ≢ RO))))
+unfolding vpa_mutability_qq_abstract_state vpa_mutability_qq_readonly_state
+view_cases false Mut Mut = inr (inl (refl, λ e. absurd cc))
+view_cases false Mut Imm = inr (inl (refl, λ e. absurd cc))
+view_cases false Mut RO = inr (inl (refl, λ e. absurd cc))
+view_cases false Mut Lost = inl refl
+view_cases false Mut Bot = inr (inl (refl, λ e. absurd cc))
+view_cases false Mut RDM = inr (inr (refl, (refl, λ e. absurd cc)))
+view_cases false Imm Mut = inr (inl (refl, λ e. absurd cc))
+view_cases false Imm Imm = inr (inl (refl, λ e. absurd cc))
+view_cases false Imm RO = inr (inl (refl, λ e. absurd cc))
+view_cases false Imm Lost = inl refl
+view_cases false Imm Bot = inr (inl (refl, λ e. absurd cc))
+view_cases false Imm RDM = inr (inr (refl, (refl, λ e. absurd cc)))
+view_cases false RO Mut = inr (inl (refl, λ e. absurd cc))
+view_cases false RO Imm = inr (inl (refl, λ e. absurd cc))
+view_cases false RO RO = inr (inl (refl, λ e. absurd cc))
+view_cases false RO Lost = inl refl
+view_cases false RO Bot = inr (inl (refl, λ e. absurd cc))
+view_cases false RO RDM = inl refl
+view_cases false Lost Mut = inr (inl (refl, λ e. absurd cc))
+view_cases false Lost Imm = inr (inl (refl, λ e. absurd cc))
+view_cases false Lost RO = inr (inl (refl, λ e. absurd cc))
+view_cases false Lost Lost = inl refl
+view_cases false Lost Bot = inr (inl (refl, λ e. absurd cc))
+view_cases false Lost RDM = inl refl
+view_cases false Bot Mut = inr (inl (refl, λ e. absurd cc))
+view_cases false Bot Imm = inr (inl (refl, λ e. absurd cc))
+view_cases false Bot RO = inr (inl (refl, λ e. absurd cc))
+view_cases false Bot Lost = inl refl
+view_cases false Bot Bot = inr (inl (refl, λ e. absurd cc))
+view_cases false Bot RDM = inr (inr (refl, (refl, λ e. absurd cc)))
+view_cases false RDM Mut = inr (inl (refl, λ e. absurd cc))
+view_cases false RDM Imm = inr (inl (refl, λ e. absurd cc))
+view_cases false RDM RO = inr (inl (refl, λ e. absurd cc))
+view_cases false RDM Lost = inl refl
+view_cases false RDM Bot = inr (inl (refl, λ e. absurd cc))
+view_cases false RDM RDM = inr (inr (refl, (refl, λ e. absurd cc)))
+view_cases true Mut Mut = inr (inl (refl, λ e. absurd cc))
+view_cases true Mut Imm = inr (inl (refl, λ e. absurd cc))
+view_cases true Mut RO = inr (inl (refl, λ e. absurd cc))
+view_cases true Mut Lost = inl refl
+view_cases true Mut Bot = inr (inl (refl, λ e. absurd cc))
+view_cases true Mut RDM = inr (inr (refl, (refl, λ e. absurd cc)))
+view_cases true Imm Mut = inl refl
+view_cases true Imm Imm = inr (inl (refl, λ e. absurd cc))
+view_cases true Imm RO = inr (inl (refl, λ e. absurd cc))
+view_cases true Imm Lost = inl refl
+view_cases true Imm Bot = inr (inl (refl, λ e. absurd cc))
+view_cases true Imm RDM = inr (inr (refl, (refl, λ e. absurd cc)))
+view_cases true RO Mut = inl refl
+view_cases true RO Imm = inr (inl (refl, λ e. absurd cc))
+view_cases true RO RO = inr (inl (refl, λ e. absurd cc))
+view_cases true RO Lost = inl refl
+view_cases true RO Bot = inr (inl (refl, λ e. absurd cc))
+view_cases true RO RDM = inl refl
+view_cases true Lost Mut = inl refl
+view_cases true Lost Imm = inr (inl (refl, λ e. absurd cc))
+view_cases true Lost RO = inr (inl (refl, λ e. absurd cc))
+view_cases true Lost Lost = inl refl
+view_cases true Lost Bot = inr (inl (refl, λ e. absurd cc))
+view_cases true Lost RDM = inl refl
+view_cases true Bot Mut = inl refl
+view_cases true Bot Imm = inr (inl (refl, λ e. absurd cc))
+view_cases true Bot RO = inr (inl (refl, λ e. absurd cc))
+view_cases true Bot Lost = inl refl
+view_cases true Bot Bot = inr (inl (refl, λ e. absurd cc))
+view_cases true Bot RDM = inr (inr (refl, (refl, λ e. absurd cc)))
+view_cases true RDM Mut = inl refl
+view_cases true RDM Imm = inr (inl (refl, λ e. absurd cc))
+view_cases true RDM RO = inr (inl (refl, λ e. absurd cc))
+view_cases true RDM Lost = inl refl
+view_cases true RDM Bot = inr (inl (refl, λ e. absurd cc))
+view_cases true RDM RDM = inr (inr (refl, (refl, λ e. absurd cc)))
+
+independent : (v k w : q_r) (z : q) → z ≢ RDM → qualifier_typable_context v z w → qualifier_typable_context v z k
+unfolding vpa_mutability_runtime
+independent v Mut_r Mut_r Mut n h = h
+independent v Mut_r Mut_r Imm n h = h
+independent v Mut_r Mut_r RDM n h = absurd (n refl)
+independent v Mut_r Mut_r RO n h = h
+independent v Mut_r Mut_r Lost n h = h
+independent v Mut_r Mut_r Bot n h = h
+independent v Mut_r Imm_r Mut n h = h
+independent v Mut_r Imm_r Imm n h = h
+independent v Mut_r Imm_r RDM n h = absurd (n refl)
+independent v Mut_r Imm_r RO n h = h
+independent v Mut_r Imm_r Lost n h = h
+independent v Mut_r Imm_r Bot n h = h
+independent v Imm_r Mut_r Mut n h = h
+independent v Imm_r Mut_r Imm n h = h
+independent v Imm_r Mut_r RDM n h = absurd (n refl)
+independent v Imm_r Mut_r RO n h = h
+independent v Imm_r Mut_r Lost n h = h
+independent v Imm_r Mut_r Bot n h = h
+independent v Imm_r Imm_r Mut n h = h
+independent v Imm_r Imm_r Imm n h = h
+independent v Imm_r Imm_r RDM n h = absurd (n refl)
+independent v Imm_r Imm_r RO n h = h
+independent v Imm_r Imm_r Lost n h = h
+independent v Imm_r Imm_r Bot n h = h
+
+relative : (v k w : q_r) (p : q) → qualifier_typable_context k p w → qualifier_typable_context v p w →
+  p ≢ Lost → p ≢ RO → qualifier_typable_context v RDM k
+unfolding vpa_mutability_runtime
+relative Imm_r Mut_r Mut_r Mut r h n nr = absurd h
+relative Imm_r Mut_r Mut_r Imm r h n nr = absurd r
+relative Imm_r Mut_r Mut_r RDM r h n nr = absurd h
+relative Imm_r Mut_r Mut_r RO r h n nr = absurd (nr refl)
+relative Imm_r Mut_r Mut_r Lost r h n nr = absurd (n refl)
+relative Imm_r Mut_r Mut_r Bot r h n nr = absurd r
+relative Imm_r Mut_r Imm_r Mut r h n nr = absurd h
+relative Imm_r Mut_r Imm_r Imm r h n nr = absurd r
+relative Imm_r Mut_r Imm_r RDM r h n nr = absurd r
+relative Imm_r Mut_r Imm_r RO r h n nr = absurd (nr refl)
+relative Imm_r Mut_r Imm_r Lost r h n nr = absurd (n refl)
+relative Imm_r Mut_r Imm_r Bot r h n nr = absurd r
+relative Mut_r Imm_r Mut_r Mut r h n nr = absurd r
+relative Mut_r Imm_r Mut_r Imm r h n nr = absurd h
+relative Mut_r Imm_r Mut_r RDM r h n nr = absurd r
+relative Mut_r Imm_r Mut_r RO r h n nr = absurd (nr refl)
+relative Mut_r Imm_r Mut_r Lost r h n nr = absurd (n refl)
+relative Mut_r Imm_r Mut_r Bot r h n nr = absurd r
+relative Mut_r Imm_r Imm_r Mut r h n nr = absurd r
+relative Mut_r Imm_r Imm_r Imm r h n nr = absurd h
+relative Mut_r Imm_r Imm_r RDM r h n nr = absurd h
+relative Mut_r Imm_r Imm_r RO r h n nr = absurd (nr refl)
+relative Mut_r Imm_r Imm_r Lost r h n nr = absurd (n refl)
+relative Mut_r Imm_r Imm_r Bot r h n nr = absurd r
+relative Mut_r Mut_r w p r h n nr = tt
+relative Imm_r Imm_r w p r h n nr = tt
+
+accessible : (v w : q_r) {a z : q} → q_subtype a z → qualifier_typable_context v a w → z ≢ Lost
+unfolding vpa_mutability_runtime
+accessible v w (q_refl n) h = n
+accessible v w q_rd h = λ e. absurd cc
+accessible Mut_r Mut_r q_bot h = absurd h
+accessible Mut_r Imm_r q_bot h = absurd h
+accessible Imm_r Mut_r q_bot h = absurd h
+accessible Imm_r Imm_r q_bot h = absurd h
+
+call_qual : (m : Bool) (v k w : q_r) (p a z : q) → qualifier_typable_context k p w →
+  qualifier_typable_context v a w → q_subtype a (viewQ m p z) → qualifier_typable_context v z k
+call_qual m v k w p a z recv val sub =
+  let n = accessible v w sub val in
+  let u = widen v w sub val in
+  elim (view_cases m p z) [
+    inl lost ↦ absurd (n lost)
+    | inr cases ↦ elim cases [
+      inl fixed ↦ independent v k w z fixed.1 (subst (λ t. qualifier_typable_context v t w) fixed.0 u)
+      | inr rel ↦ rw rel.1.0 (relative v k w p recv
+        (subst (λ t. qualifier_typable_context v t w) rel.0 u) (λ e. n cc) rel.1.1) ] ]
+
+call_at : (m : Bool) (CT : class_table) (k w : q_r) (t a z : qualified_type) (o : Option runtime_type) →
+  qualifier_typable_context k t.sqtype w → typed_at CT a w o → qualified_type_subtype CT a (view m t z) →
+  typed_at CT z k o
+unfolding vpa_mutability_tt_abstract_state vpa_mutability_tt_readonly_state
+call_at m CT k w t a z none recv val sub = absurd val
+call_at false CT k w t a z (some rt) recv val sub =
+  (base_trans val.0 (qualified_type_subtype_base_subtype sub),
+   call_qual false rt.rqtype k w t.sqtype a.sqtype z.sqtype recv val.1 (qualified_type_subtype_q_subtype sub))
+call_at true CT k w t a z (some rt) recv val sub =
+  (base_trans val.0 (qualified_type_subtype_base_subtype sub),
+   call_qual true rt.rqtype k w t.sqtype a.sqtype z.sqtype recv val.1 (qualified_type_subtype_q_subtype sub))
+call_value : (m : Bool) (CT : class_table) (h : heap) (k w : q_r) (t a z : qualified_type) (v : value) →
+  qualifier_typable_context k t.sqtype w → typed_value CT h a w v → qualified_type_subtype CT a (view m t z) →
+  typed_value CT h z k v
+call_value m CT h k w t a z Null_a recv val sub = tt
+call_value m CT h k w t a z (Iot i) recv val sub = call_at m CT k w t a z (r_type h i) recv val sub
+
+compose : {A B C : Type 0} (P : A → B → Type 0) (Q : B → C → Type 0) (R : A → C → Type 0) →
+  ((a : A) (b : B) (c : C) → P a b → Q b c → R a c) →
+  {xs : List A} {ys : List B} {zs : List C} → Forall2 P xs ys → Forall2 Q ys zs → Forall2 R xs zs
+compose P Q R f Forall2_nil Forall2_nil = Forall2_nil
+compose P Q R f (Forall2_cons {x} {y} a as1) (Forall2_cons {y = z} b bs) =
+  Forall2_cons (f x y z a b) (compose P Q R f as1 bs)
+
+self : (k : q_r) → qualifier_typable_context k RDM k
+unfolding vpa_mutability_runtime
+self Mut_r = tt
+self Imm_r = tt
+
+pack : (CT : class_table) (h : heap) (i : Loc) (vs : List value) (ts : s_env) (k : q_r) →
+  wf_class_table CT → wf_heap CT h → wf_renv CT (frame i vs) h → wf_senv CT ts →
+  r_muttype h i ≡ some k → Forall2 (λ v T. typed_value CT h T k v) (Iot i ∷ vs) ts →
+  wf_r_config CT ts (frame i vs) h
+pack CT h i vs ts k wc wh wr ws mu vals =
+  let len = Forall2_length vals in
+  (wc, wh, wr, ws, sym len, λ l ctx e m j dom T get.
+    let eq : i ≡ l = cc in
+    let ek : ctx ≡ k = cc in
+    let v = gget_Some (Iot i ∷ vs) j (rw len dom) in
+    rw (ek, v.1) (Forall2_nth_error (λ u U. typed_value CT h U k u) j v.0 T vals v.1 get))
+static_frame : (mode : Bool) {CT : class_table} {Γ : s_env} {r : r_env} {h : heap}
+  {y m : Loc} {zs : List Loc} {vs : List value} {i c : Loc} {d : method_def} {t : qualified_type} {ts : s_env} {u : qualified_type} →
+  wf_r_config CT Γ r h → runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c →
+  FindMethodWithName CT t.sctype m d → static_getType Γ y ≡ some t → static_getType_list Γ zs ≡ some ts →
+  get_this_qualified_type Γ ≡ some u → runtime_lookup_list r zs ≡ some vs →
+  (qualified_type_subtype CT t (view mode t d.msignature.mreceiver) ⊎
+    ((t.sqtype ≡ RO) × ((d.msignature.mreceiver.sqtype ≡ RDM) × base_subtype CT t.sctype d.msignature.mreceiver.sctype))) →
+  Forall2 (λ a T. qualified_type_subtype CT a (view mode t T)) ts d.msignature.mparams →
+  wf_r_config CT (d.msignature.mreceiver ∷ d.msignature.mparams) (frame i vs) h
+static_frame mode {CT} {Γ} {r} {h} {y} {m} {zs} {vs} {i} {c} {d} {t} {ts} w val base look get args this rt rc sub =
+  let z = extract_receiver_from_wf_config w in
+  let o = base_object h i c base in
+  let k = o.0.rt_type.rqtype in
+  let eq : r_type h i ≡ some o.0.rt_type = rw o.1 refl in
+  let recv = subst (typed_at CT t z.1) eq (corr z.2 z.4 w get val) in
+  let body = method_body_well_typed_by_find w.0 (senv_var_domain w.3 get) look in
+  let live = runtime_lookup_list_preserves_wf_values CT r h zs vs w.2 rt in
+  let wr : wf_renv CT (frame i vs) h =
+    (omega, (i, refl, runtime_getObj_dom i o.0 h o.1), Forall_cons (rw o.1 tt) live) in
+  let actual = runtime_lookup_list_preserves_typing CT Γ r h zs vs ts z.0 z.1 z.2 z.4 w args rt in
+  let params = compose (λ v a. typed_value CT h a z.1 v) (λ a T. qualified_type_subtype CT a (view mode t T))
+    (λ v T. typed_value CT h T k v) (λ v a T. call_value mode CT h k z.1 t a T v recv.1) actual sub in
+  let first : typed_at CT d.msignature.mreceiver k (some o.0.rt_type) =
+    elim rc [ inl s ↦ call_at mode CT k z.1 t t d.msignature.mreceiver (some o.0.rt_type) recv.1 recv s
+      | inr p ↦ (base_trans recv.0 p.1.1, rw p.1.0 (self k)) ] in
+  pack CT h i vs (d.msignature.mreceiver ∷ d.msignature.mparams) k w.0 w.1 wr (stmt_typing_wf_env body.1)
+    (rw o.1 refl) (Forall2_cons (subst (typed_at CT d.msignature.mreceiver k) (sym eq) first) params)
+
+pub callee_frame_wf_abs : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap}
+  {y m : Loc} {zs : List Loc} {vs : List value} {i c : Loc} {d : method_def} {t : qualified_type} {ts : s_env} {u : qualified_type} →
+  wf_r_config CT Γ r h → runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c →
+  FindMethodWithName CT t.sctype m d → static_getType Γ y ≡ some t → static_getType_list Γ zs ≡ some ts →
+  get_this_qualified_type Γ ≡ some u → runtime_lookup_list r zs ≡ some vs →
+  (qualified_type_subtype CT t (vpa_mutability_tt_abstract_state t d.msignature.mreceiver) ⊎
+    ((t.sqtype ≡ RO) × ((d.msignature.mreceiver.sqtype ≡ RDM) × base_subtype CT t.sctype d.msignature.mreceiver.sctype))) →
+  Forall2 (λ a T. qualified_type_subtype CT a (vpa_mutability_tt_abstract_state t T)) ts d.msignature.mparams →
+  wf_r_config CT (d.msignature.mreceiver ∷ d.msignature.mparams) (frame i vs) h
+callee_frame_wf_abs = static_frame false
+
+pub callee_frame_wf_rs_ts : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap}
+  {y m : Loc} {zs : List Loc} {vs : List value} {i c : Loc} {d : method_def} {t : qualified_type} {ts : s_env} {u : qualified_type} →
+  wf_r_config CT Γ r h → runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c →
+  FindMethodWithName CT t.sctype m d → static_getType Γ y ≡ some t → static_getType_list Γ zs ≡ some ts →
+  get_this_qualified_type Γ ≡ some u → runtime_lookup_list r zs ≡ some vs →
+  (qualified_type_subtype CT t (vpa_mutability_tt_readonly_state t d.msignature.mreceiver) ⊎
+    ((t.sqtype ≡ RO) × ((d.msignature.mreceiver.sqtype ≡ RDM) × base_subtype CT t.sctype d.msignature.mreceiver.sctype))) →
+  Forall2 (λ a T. qualified_type_subtype CT a (vpa_mutability_tt_readonly_state t T)) ts d.msignature.mparams →
+  wf_r_config CT (d.msignature.mreceiver ∷ d.msignature.mparams) (frame i vs) h
+callee_frame_wf_rs_ts = static_frame true
+pub typed_call_target : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {x m y : Loc} {zs : List Loc} {vs : List value} {i c : Loc} {d : method_def} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt (SCall x m y zs) Δ → runtime_getVal r y ≡ some (Iot i) →
+  r_basetype h i ≡ some c → FindMethodWithName CT c m d → runtime_lookup_list r zs ≡ some vs →
+  (D : Loc) × (dc : class_def) × (out : s_env) × base_subtype CT c D × (find_class CT D ≡ some dc) ×
+  member d dc.body.methods × wf_method CT D d ×
+  stmt_typing CT (d.msignature.mreceiver ∷ d.msignature.mparams) d.msignature.mscope d.mbody.mbody_stmt out ×
+  wf_r_config CT (d.msignature.mreceiver ∷ d.msignature.mparams) (frame i vs) h
+typed_call_target {CT} {d = d} w (ST_Call a b s g t f n u v p scope) val base dyn rt =
+  let dom = (base_subtype_domain (runtime_value_base_subtype w s val base)).0 in
+  let decl = method_lookup_in_wellformed_inherited w.0 dom dyn in
+  let body = method_body_well_typed_by_find w.0 dom dyn in
+  let ref = runtime_call_signature_refines w s val base dyn f in
+  let initial = callee_frame_wf_abs w val base f s g t rt v p in
+  (decl.0, decl.1, body.0, decl.2, decl.3, decl.4, decl.5, body.1,
+   refinement_preserves_callee_frame ref initial base (rw (wf_method_receiver_class CT decl.0 d decl.5) decl.2))
+typed_call_target {CT} {d = d} w (ST_Call_readonly_state a b s g t f n l j u v p h1 h2 sub) val base dyn rt =
+  let dom = (base_subtype_domain (runtime_value_base_subtype w s val base)).0 in
+  let decl = method_lookup_in_wellformed_inherited w.0 dom dyn in
+  let body = method_body_well_typed_by_find w.0 dom dyn in
+  let ref = runtime_call_signature_refines w s val base dyn f in
+  let initial = callee_frame_wf_rs_ts w val base f s g t rt v p in
+  (decl.0, decl.1, body.0, decl.2, decl.3, decl.4, decl.5, body.1,
+   refinement_preserves_callee_frame ref initial base (rw (wf_method_receiver_class CT decl.0 d decl.5) decl.2))
+
+pub typed_call_has_wf_callee_frame : {CT : class_table} → CallFrame CT
+typed_call_has_wf_callee_frame Γ Δ mt r h x m y i c zs vs d w ty val base dyn rt =
+  let target = typed_call_target w ty val base dyn rt in (target.2, target.7, target.8)
+
+-- Only successful statement preservation remains as a premise.
+pub no_mutation_given_preservation : {CT : class_table} → Preservation CT →
+  {r r' : r_env} {h h' : heap} {s : stmt} (Γ Δ : s_env) (mt : method_scope) →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt s Δ → eval_stmt CT r h s MUTATIONEXP r' h' → ⊥
+no_mutation_given_preservation pres =
+  no_mutation_given_preservation_and_frames pres typed_call_has_wf_callee_frame

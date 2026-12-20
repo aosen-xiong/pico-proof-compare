@@ -297,3 +297,22 @@ excluded from Git. The pinned AnTT source built with stable Rust 1.97.1
 in 165 seconds, excluded from proof times. The official Agda 2.9.0 macOS
 arm64 archive matched its release SHA-256 digest
 7865f46ce9eba13b2620405a59b2316ce38ec3b14a50a860546f45173a82d343.
+
+### AnTT callee frames
+
+The big-step call rule evaluates the method body in a fresh environment.
+Calls.static_frame uses one proof for both viewpoint tables, selected by
+a Boolean. The public lemmas specialize it to the original tables. A non-null
+argument cannot have Bot, and Lost lacks reflexive subtyping. This excludes
+the inaccessible entries before changing the runtime qualifier context.
+The exceptional RO receiver with an RDM formal uses self-typing directly.
+
+Frames transports the resulting configuration along signature refinement.
+At each override it checks the runtime class bound and looks up the matching
+parent parameter by index. The frame keeps the same values and heap.
+This gives the call case of mutation safety. The sequence case still needs
+successful statement preservation to type the second statement.
+
+check-ports.py measures Override, Frames and Calls independently including
+imports. Top-level abbreviations count as definitions. Local clauses inside
+a proof count toward its lines. Only the native macOS kernel was run here.

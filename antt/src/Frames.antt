@@ -1,0 +1,112 @@
+from pico.Syntax use class_table, class_def, method_sig, q_c, RDM_c, q_r, Mut_r, Imm_r, Loc, heap, value, Iot, Null_a, qualified_type, Obj
+from pico.Typing use wf_class_table, wf_class, WFObjectDef, WFOtherDef, wf_senv, method_override_compatible, vpa_mutability_override, method_signature_refinement, msr_refl, msr_trans, msr_override
+from pico.Helpers use bound, find_class_Some, Forall_nth_error, Forall2_nth_error, gget_Some, runtime_getObj, runtime_getVal, static_getType, runtime_getObj_dom
+from pico.Subtyping use base_subtype, base_refl, base_trans, base_extends, base_subtype_domain, qualified_type_subtype
+from pico.Bigstep use wf_rtypeuse, vpa_mutability_runtime_bound_agree, wf_r_config, r_basetype, r_muttype, r_type, typed_at, typed_value, Forall2_length, frame
+from pico.Dispatch use method_signature_refinement_receiver_base
+from pico.Targets use base_object
+from pico.Override use wf_r_typable_override_parameter, override_parameter_qualifier_typable
+from Prim.Native.Nat use zero, suc, ◌<◌
+from native.List use length
+from std.List use List, ◌∷◌
+from std.Path use ◌≡◌, refl, subst, sym
+from std.Option use some, none
+from std.Bool use true
+from std.Logic use inl, inr
+
+rdm_bound : (k : q_r) → vpa_mutability_runtime_bound_agree k RDM_c ≡ true
+rdm_bound Mut_r = refl
+rdm_bound Imm_r = refl
+
+parent_agree : {CT : class_table} {d : class_def} {j : Loc} {b : q_c} (k : q_r) →
+  wf_class CT d → d.signature.super ≡ some j → bound CT j ≡ some b →
+  vpa_mutability_runtime_bound_agree k d.signature.class_qualifier ≡ true →
+  vpa_mutability_runtime_bound_agree k b ≡ true
+parent_agree k (WFObjectDef a b c d e f g h) sup bd ok = absurd cc
+parent_agree {CT} {d} {j} {b} k (WFOtherDef {parent = p} a e l w) sup bd ok =
+  let bp : bound CT p ≡ some b = cc in
+  let fs = w.1 in
+  let info = rw bp at fs in
+  elim info.1.1.0 [ inl eq ↦ rw (← eq) ok | inr eq ↦ rw eq (rdm_bound k) ]
+
+pub super_type : {CT : class_table} {i j : Loc} {k : q_r} →
+  wf_class_table CT → base_subtype CT i j → wf_rtypeuse CT k i → wf_rtypeuse CT k j
+super_type w (base_refl dom) h = h
+super_type {CT} {i} {j} {k} w (base_trans a b) h = super_type {k = k} w b (super_type {k = k} w a h)
+super_type {CT} {i} {j} {k} w (base_extends a b p) h =
+  let d = find_class_Some CT i a in
+  let e = find_class_Some CT j b in
+  let sup = rw d.1 at p in
+  let bi : bound CT i ≡ some d.0.signature.class_qualifier = rw d.1 refl in
+  let bj : bound CT j ≡ some e.0.signature.class_qualifier = rw e.1 refl in
+  let info = rw bi at h in
+  rw bj (b, parent_agree k (Forall_nth_error (wf_class CT) i d.0 w.0 d.1) sup bj info.1)
+
+pub runtime_qualifier_agrees_with_super_bound : {CT : class_table} {i j : Loc} {k : q_r} {b : q_c} →
+  wf_class_table CT → base_subtype CT i j → wf_rtypeuse CT k i → bound CT j ≡ some b →
+  vpa_mutability_runtime_bound_agree k b ≡ true
+runtime_qualifier_agrees_with_super_bound {CT} {i} {j} {k} w sub h bd =
+  let z = super_type {k = k} w sub h in
+  let info = rw bd at z in info.1
+
+
+override_value : (CT : class_table) (h : heap) (k : q_r) (b : q_c) (v : value) (p a : qualified_type) →
+  vpa_mutability_runtime_bound_agree k b ≡ true → typed_value CT h p k v →
+  qualified_type_subtype CT (vpa_mutability_override b p) a → typed_value CT h a k v
+override_value CT h k b Null_a p a ok val sub = val
+override_value CT h k b (Iot i) p a ok val sub =
+  wf_r_typable_override_parameter {h = h} {i = i} {p = p} {k = k} {b = b} ok val sub
+
+pub override_preserves_callee_frame : {CT : class_table} {h : heap} {i c : Loc} {vs : List value} {x y : method_sig} {b : q_c} →
+  wf_r_config CT (y.mreceiver ∷ y.mparams) (frame i vs) h → r_basetype h i ≡ some c →
+  base_subtype CT c x.mreceiver.sctype → bound CT x.mreceiver.sctype ≡ some b →
+  base_subtype CT x.mreceiver.sctype y.mreceiver.sctype → wf_senv CT (x.mreceiver ∷ x.mparams) →
+  method_override_compatible CT b x y → wf_r_config CT (x.mreceiver ∷ x.mparams) (frame i vs) h
+override_preserves_callee_frame {CT} {h} {i} {c} {vs} {x} {y} {b} w base sub bd parent ws ok =
+  (w.0, w.1, w.2, ws, rw (← Forall2_length ok.1.1.1.0) w.4, check)
+  where
+    obj : (o : Obj) × (runtime_getObj h i ≡ some o) × (o.rt_type.rctype ≡ c)
+    obj = base_object h i c base
+    agree : vpa_mutability_runtime_bound_agree obj.0.rt_type.rqtype b ≡ true
+    agree =
+      let z = w.1 i (runtime_getObj_dom i obj.0 h obj.1) in
+      let info = rw obj.1 at z in
+      runtime_qualifier_agrees_with_super_bound {k = obj.0.rt_type.rqtype} w.0
+        (subst (λ j. base_subtype CT j x.mreceiver.sctype) (sym obj.2) sub) info.0 bd
+    check : (l : Loc) (k : q_r) → some i ≡ some l → r_muttype h l ≡ some k →
+      (j : Loc) → j < length (x.mreceiver ∷ x.mparams) → (T : qualified_type) →
+      static_getType (x.mreceiver ∷ x.mparams) j ≡ some T →
+      elim (runtime_getVal (frame i vs) j) [ none ↦ ⊥ | some v ↦ typed_value CT h T k v ]
+    check l k e mu zero dom T get =
+      let eq : i ≡ l = cc in
+      let m : r_muttype h i ≡ some obj.0.rt_type.rqtype = rw obj.1 refl in
+      let ek : k ≡ obj.0.rt_type.rqtype = cc in
+      let et : x.mreceiver ≡ T = cc in
+      let rt : r_type h i ≡ some obj.0.rt_type = rw obj.1 refl in
+      let recv = w.5 i k refl (rw eq mu) zero omega y.mreceiver refl in
+      let p = subst (typed_at CT y.mreceiver k) rt recv in
+      rw (← et, rt) (rw obj.2 sub, override_parameter_qualifier_typable obj.0.rt_type.rqtype k b
+        y.mreceiver.sqtype x.mreceiver.sqtype (rw ek agree) p.1 ok.1.1.1.1)
+    check l k e mu (suc j) dom T get =
+      let eq : i ≡ l = cc in
+      let m : r_muttype h i ≡ some obj.0.rt_type.rqtype = rw obj.1 refl in
+      let ek : k ≡ obj.0.rt_type.rqtype = cc in
+      let len = Forall2_length ok.1.1.1.0 in
+      let old = w.4 in
+      let p = gget_Some y.mparams j (rw len omega) in
+      let v = gget_Some vs j omega in
+      let rel = Forall2_nth_error (λ a u. qualified_type_subtype CT (vpa_mutability_override b a) u)
+        j p.0 T ok.1.1.1.0 p.1 get in
+      let val = w.5 l k e mu (suc j) omega p.0 p.1 in
+      rw v.1 (override_value CT h k b v.0 p.0 T (rw ek agree) (rw v.1 at val) rel)
+
+pub refinement_preserves_callee_frame : {CT : class_table} {h : heap} {i c : Loc} {vs : List value} {x y : method_sig} →
+  method_signature_refinement CT x y → wf_r_config CT (y.mreceiver ∷ y.mparams) (frame i vs) h →
+  r_basetype h i ≡ some c → base_subtype CT c x.mreceiver.sctype →
+  wf_r_config CT (x.mreceiver ∷ x.mparams) (frame i vs) h
+refinement_preserves_callee_frame msr_refl w base sub = w
+refinement_preserves_callee_frame (msr_override bd parent ws ok) w base sub =
+  override_preserves_callee_frame w base sub bd parent ws ok
+refinement_preserves_callee_frame (msr_trans a b) w base sub =
+  let mid = base_trans sub (method_signature_refinement_receiver_base a (base_subtype_domain sub).1) in
+  refinement_preserves_callee_frame a (refinement_preserves_callee_frame b w base mid) base sub

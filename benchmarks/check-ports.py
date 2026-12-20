@@ -1,4 +1,4 @@
-"""Measure Agda and the active AnTT override module on macOS."""
+"""Measure Agda and AnTT dispatch and call modules on macOS."""
 import csv
 import hashlib
 import os
@@ -16,7 +16,8 @@ os.environ['XDG_DATA_HOME'] = str(root / '.tools/data')
 os.environ['PATH'] = str(root / '.tools/bin') + os.pathsep + os.environ['PATH']
 mapping = list(csv.DictReader(open('spec/theorem-mapping.csv')))
 output = Path('benchmarks/results.csv')
-rows = [r for r in csv.reader(output.open()) if r[0] != 'Agda' and r[:1]+r[3:4] != ['AnTT','Override']]
+modules = ("Override", "Frames", "Calls")
+rows = [r for r in csv.reader(output.open()) if r[0] != 'Agda' and (r[0] != 'AnTT' or r[3] not in modules)]
 subprocess.run(['make','antt-native'],check=True)
 subprocess.run(['python3','benchmarks/compare-agda.py'],check=True)
 agda = shutil.which('agda')
@@ -48,7 +49,7 @@ def measure(path, cmd, system, version, trust, lemmas):
             if '=' not in lhs and lhs.split()[0] not in lemmas:
                 defs += len(lhs.split())
     if system == 'AnTT':
-        defs = 0
+        defs = len(re.findall(r'^abbrev (?:pub )?\w+ :', src, re.M))
     before = time.monotonic()
     pid = os.posix_spawn(cmd[0],cmd,os.environ)
     _,status,usage = os.wait4(pid,0)
@@ -66,8 +67,9 @@ with tempfile.TemporaryDirectory() as tmp:
         names = [r['agda'].split('.')[1] for r in mapping if r['agda'].startswith(name+'.')]
         assert all(n+' :' in path.read_text() for n in names)
         measure(path,[agda,'--safe','-i',tmp,str(target)],'Agda',version,'safe / builtins',names+extra)
-path = Path('antt/src/Override.antt')
-names = re.findall(r'^(?:pub )?(\w+) :',path.read_text(),re.M)
-measure(path,[antt,'check','--no-cache',str(path)],'AnTT','3237c14', 'macOS / new kernel / native nat',names)
+for module in modules:
+    path = Path('antt/src', module + '.antt')
+    names = re.findall(r'^(?:pub )?(\w+) :',path.read_text(),re.M)
+    measure(path,[antt,'check','--no-cache',str(path)],'AnTT','3237c14', 'macOS / new kernel / native nat',names)
 with output.open('w') as f:
     csv.writer(f,lineterminator='\n').writerows(rows)
