@@ -50,3 +50,12 @@ subtyping at an override is qualifier-only, with a separate base premise
 in the refinement step. Induction plus grind handles functional lookup.
 The parameter_backwards and return_forward lemmas factor out transitivity
 in opposite directions, including the intermediate index bound.
+
+## Reachability
+
+Sets are predicates. Constructive decisions use Decidable, with field
+witnesses represented by a subtype or a lifted negative proof. These
+computational results count both as definitions and mapped results.
+The audit includes decision functions ending in _dec. Path simplification
+removes repeated starts by taking a suffix. List.Nodup.length_le_of_subset
+bounds the result by the length of List.range, avoiding a finite set library.
