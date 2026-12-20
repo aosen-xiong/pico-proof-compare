@@ -99,3 +99,31 @@ Factor the protected field condition out of the shallow theorem. The
 induction returns final-object existence directly. Dynamic scope subtyping
 propagates strict assignability into nested calls. The AbstractState and
 ConcreteState public statements share the same immutable reachability proof.
+
+## Readonly and transitive state
+
+The Lean proof replaces the Rocq stack and potential-history construction
+with a frame-indexed invariant in FrameColors.lean. No runtime component,
+typing premise or result changes. The labels and their relation exist only
+inside the proof. This is a different proof strategy and affects comparisons
+of supporting lemma counts. The two Rocq results about potential histories
+and arbitrary watched stacks have no direct Lean counterpart.
+
+A palette assigns labels to immutable objects, the current receiver context
+and objects available as Mut. RDM fields preserve the source label. Mut
+fields follow a relation whose only successor of the mutable label is itself.
+At entry to a safe call all old locations can start at the same nonmutable
+label. There are no mutable roots in the dynamically selected signature.
+
+A nested frame lifts each label a to some a and uses none as its own mutable
+label. Its receiver label is the lifted actual receiver's label. On return,
+Option.getD replaces none with that receiver label. The lifted relation
+requires the projected edge to be allowed in the caller. This is why the
+caller can recover its old heap invariant even after nested writes.
+The lower_tag proof uses refinement and runtime typing for the case of a
+static RDM result with an immutable or mutable dynamic result.
+
+The slot proof protects all pre-existing locations with labels different
+from the mutable label. At the outermost safe call it covers every old
+location, so the public statements retain their original reachability
+hypothesis even though the stronger internal argument does not need it.

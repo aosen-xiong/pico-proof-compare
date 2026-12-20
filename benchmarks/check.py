@@ -3,7 +3,9 @@ import csv, os, re, subprocess, tempfile, time, hashlib, platform
 from pathlib import Path
 
 rows = list(csv.DictReader(open('spec/theorem-mapping.csv')))
-modules = ['Syntax','Helpers','ViewpointAdaptation','Subtyping','Typing','Reachability','Bigstep','Properties','Preservation','WFNOMutationEXP','ConcreteState','AbstractStatePreservation','ConcreteStatePreservation']
+modules = ['Syntax','Helpers','ViewpointAdaptation','Subtyping','Typing','Reachability','Bigstep','Properties','Preservation','WFNOMutationEXP','ConcreteState','AbstractStatePreservation','ConcreteStatePreservation',
+           'FrameColors','ReadonlyHelper','ReadonlyNoMutation','ReadonlyStatePreservation',
+           'TransitiveStatePreservation']
 os.chdir('lean')
 subprocess.run(['lake','build'],check=True)
 env = dict(os.environ, LEAN_PATH=str(Path('.lake/build/lib/lean').resolve()))
@@ -14,13 +16,15 @@ for mod in modules:
     src = path.read_text()
     names = re.findall(r"^(?:theorem|def) ([\w.']+)",src,re.M)
     mapped = [r['lean'].split('.')[-1] for r in rows if r['module']==mod and r['lean']]
-    assert set(mapped) <= set(names)
+    assert set(mapped) <= set(names), mod
+    assert all(r['lean'] == 'Pico.'+r['name'] for r in rows if r['module']==mod), mod
     theorems = re.findall(r"^theorem ([\w.']+)",src,re.M)
     names = [n for n in names if n in mapped or n in theorems or n.endswith("_dec")]
     assert not re.search(r'\b(sorry|admit|axiom|unsafe)\b',src)
     with tempfile.TemporaryDirectory() as tmp:
         audit = Path(tmp,'Audit.lean')
-        audit.write_text(f'import Pico.{mod}\n'+''.join(f'#print axioms Pico.{n}\n' for n in names))
+        ns = 'Pico.Palette' if mod == 'FrameColors' else 'Pico'
+        audit.write_text(f'import Pico.{mod}\n'+''.join(f'#print axioms {ns}.{n}\n' for n in names))
         out = subprocess.check_output([lean,str(audit)],env=env,text=True)
         assert out.count('axioms') == len(names), out
         axioms = {x.strip() for group in re.findall(r'\[(.*?)\]',out,re.S) for x in group.split(',')}

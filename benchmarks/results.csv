@@ -1,14 +1,19 @@
 system,toolchain,arch,module,sha256,spec_loc,proof_loc,definitions,mapped,auxiliary,warm_seconds,peak_rss_bytes,axioms
-Lean,leanprover/lean4:v4.37.0,arm64,Syntax,5b992e7b2f71825d5ae327fe3330387870b6458c9147e88aec972b9398c93ca4,119,0,38,0,0,0.496,422068224,
-Lean,leanprover/lean4:v4.37.0,arm64,Helpers,9e31fa357f23f4a4de16f8e57ffe4b5310f478c70787a674b869788ec6ca0bfa,83,65,15,32,0,0.295,404668416,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,ViewpointAdaptation,b2ba5bace1ccb35fe0c06f6a2d25fc8f2aeaea4fb90ca76ec127ea512d6d382c,56,8,15,7,0,0.266,390676480,Classical.choice propext
-Lean,leanprover/lean4:v4.37.0,arm64,Subtyping,0290e1ee761164be131120268511807b10c83ba3af52e0fc72093e2f366bbf41,40,26,5,7,0,0.295,398786560,Classical.choice propext
-Lean,leanprover/lean4:v4.37.0,arm64,Typing,efa6544b97769f2062056439efebe5b6c56efcff2231a81b169713237eff03bc,299,295,40,49,6,0.484,457293824,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,Reachability,b9ee622cab8648067d86a9d89509127beab5ac2e3d2e523c80b254b8d1ec30e3,96,60,12,16,2,0.301,411779072,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,Bigstep,efe7ef54437361e8dfb9d88cc3990111125369c6e510549c882c2882e8c56181,175,124,23,20,5,0.851,517636096,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,Properties,3daa1e695fb52082857e7e37f50dca29bf66053bf5f644fea6dc70a61a53859b,247,532,2,57,27,0.648,557793280,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,Preservation,e93727f1d8b8e393d0e069d49f804f250cc4e8d21c0ea86b56dbf1bce57781cc,72,116,2,6,6,0.622,485310464,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,WFNOMutationEXP,bf83f8a1fe2d39a1ff8181ffdefaa62b363e0889a54912c04ed3f1d5089306cc,10,31,0,2,1,0.333,412008448,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,ConcreteState,ef3ecaedde61a9c9098cb11f7cad95495c3448a51aad3807ae927998cf19a32e,21,21,0,6,0,0.327,395460608,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,AbstractStatePreservation,997f9188e4b4ff75497deadf6910d2d07c64cc4ee0e546fe93d8f45cd8a91133,45,82,1,7,3,0.388,412450816,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,ConcreteStatePreservation,ad9b4c9b38b2b1018f649e6d05460fa305d741e82efc0b64ad7b8c1e29d17aa6,8,4,0,1,0,0.26,385400832,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Syntax,5b992e7b2f71825d5ae327fe3330387870b6458c9147e88aec972b9398c93ca4,119,0,38,0,0,0.498,422215680,
+Lean,leanprover/lean4:v4.37.0,arm64,Helpers,9e31fa357f23f4a4de16f8e57ffe4b5310f478c70787a674b869788ec6ca0bfa,83,65,15,32,0,0.289,403832832,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,ViewpointAdaptation,b2ba5bace1ccb35fe0c06f6a2d25fc8f2aeaea4fb90ca76ec127ea512d6d382c,56,8,15,7,0,0.285,390725632,Classical.choice propext
+Lean,leanprover/lean4:v4.37.0,arm64,Subtyping,0290e1ee761164be131120268511807b10c83ba3af52e0fc72093e2f366bbf41,40,26,5,7,0,0.293,397983744,Classical.choice propext
+Lean,leanprover/lean4:v4.37.0,arm64,Typing,efa6544b97769f2062056439efebe5b6c56efcff2231a81b169713237eff03bc,299,295,40,49,6,0.469,457719808,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Reachability,b9ee622cab8648067d86a9d89509127beab5ac2e3d2e523c80b254b8d1ec30e3,96,60,12,16,2,0.303,410124288,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Bigstep,efe7ef54437361e8dfb9d88cc3990111125369c6e510549c882c2882e8c56181,175,124,23,20,5,0.887,517488640,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Properties,3daa1e695fb52082857e7e37f50dca29bf66053bf5f644fea6dc70a61a53859b,247,532,2,57,27,0.699,557613056,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Preservation,e93727f1d8b8e393d0e069d49f804f250cc4e8d21c0ea86b56dbf1bce57781cc,72,116,2,6,6,0.6,485572608,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,WFNOMutationEXP,bf83f8a1fe2d39a1ff8181ffdefaa62b363e0889a54912c04ed3f1d5089306cc,10,31,0,2,1,0.317,410189824,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,ConcreteState,ef3ecaedde61a9c9098cb11f7cad95495c3448a51aad3807ae927998cf19a32e,21,21,0,6,0,0.341,396181504,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,AbstractStatePreservation,997f9188e4b4ff75497deadf6910d2d07c64cc4ee0e546fe93d8f45cd8a91133,45,82,1,7,3,0.388,412745728,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,ConcreteStatePreservation,ad9b4c9b38b2b1018f649e6d05460fa305d741e82efc0b64ad7b8c1e29d17aa6,8,4,0,1,0,0.255,385581056,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,FrameColors,494003e01253f0378e6a0c9874b5c66e8cfc8596209fc1baf20a5ae287f2c0c3,140,414,10,0,24,0.614,525647872,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,ReadonlyHelper,39d789dea7501094dcb026330df76963c1de988519b71a73a794baefa60d6bb6,36,28,2,6,1,0.345,401489920,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,ReadonlyNoMutation,1eba84e44e8fee404177a8b8b91a6f778d996ca94eecd1909d6c8d92422dc781,12,3,0,1,0,0.278,388415488,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,ReadonlyStatePreservation,c2b63e4c26b38770bd2a3dcab039ef8b6348201cb70f23062c70a09a28bb5feb,68,58,1,7,1,0.33,418316288,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,TransitiveStatePreservation,f270321446d50f364d5a005516c52bb31a1b2fe58cd55974452fe5c51e1ca780,28,9,0,3,0,0.261,391413760,Classical.choice Quot.sound propext
