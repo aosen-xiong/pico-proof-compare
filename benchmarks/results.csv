@@ -1,9 +1,11 @@
 system,toolchain,arch,module,sha256,spec_loc,proof_loc,definitions,mapped,auxiliary,warm_seconds,peak_rss_bytes,axioms
-Lean,leanprover/lean4:v4.37.0,arm64,Syntax,5b992e7b2f71825d5ae327fe3330387870b6458c9147e88aec972b9398c93ca4,119,0,38,0,0,0.399,422051840,
-Lean,leanprover/lean4:v4.37.0,arm64,Helpers,9e31fa357f23f4a4de16f8e57ffe4b5310f478c70787a674b869788ec6ca0bfa,83,65,15,32,0,0.283,404799488,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,ViewpointAdaptation,b2ba5bace1ccb35fe0c06f6a2d25fc8f2aeaea4fb90ca76ec127ea512d6d382c,56,8,15,7,0,0.273,390545408,Classical.choice propext
-Lean,leanprover/lean4:v4.37.0,arm64,Subtyping,0290e1ee761164be131120268511807b10c83ba3af52e0fc72093e2f366bbf41,40,26,5,7,0,0.282,397574144,Classical.choice propext
-Lean,leanprover/lean4:v4.37.0,arm64,Typing,efa6544b97769f2062056439efebe5b6c56efcff2231a81b169713237eff03bc,299,295,40,49,6,0.445,457261056,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,Reachability,b9ee622cab8648067d86a9d89509127beab5ac2e3d2e523c80b254b8d1ec30e3,96,60,12,16,2,0.416,411877376,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,Bigstep,efe7ef54437361e8dfb9d88cc3990111125369c6e510549c882c2882e8c56181,175,124,23,20,5,0.837,516964352,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,Properties,3daa1e695fb52082857e7e37f50dca29bf66053bf5f644fea6dc70a61a53859b,247,532,2,57,27,0.632,555286528,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Syntax,5b992e7b2f71825d5ae327fe3330387870b6458c9147e88aec972b9398c93ca4,119,0,38,0,0,0.493,421068800,
+Lean,leanprover/lean4:v4.37.0,arm64,Helpers,9e31fa357f23f4a4de16f8e57ffe4b5310f478c70787a674b869788ec6ca0bfa,83,65,15,32,0,0.295,403652608,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,ViewpointAdaptation,b2ba5bace1ccb35fe0c06f6a2d25fc8f2aeaea4fb90ca76ec127ea512d6d382c,56,8,15,7,0,0.267,390938624,Classical.choice propext
+Lean,leanprover/lean4:v4.37.0,arm64,Subtyping,0290e1ee761164be131120268511807b10c83ba3af52e0fc72093e2f366bbf41,40,26,5,7,0,0.291,397819904,Classical.choice propext
+Lean,leanprover/lean4:v4.37.0,arm64,Typing,efa6544b97769f2062056439efebe5b6c56efcff2231a81b169713237eff03bc,299,295,40,49,6,0.549,457703424,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Reachability,b9ee622cab8648067d86a9d89509127beab5ac2e3d2e523c80b254b8d1ec30e3,96,60,12,16,2,0.311,411533312,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Bigstep,efe7ef54437361e8dfb9d88cc3990111125369c6e510549c882c2882e8c56181,175,124,23,20,5,0.9,517586944,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Properties,3daa1e695fb52082857e7e37f50dca29bf66053bf5f644fea6dc70a61a53859b,247,532,2,57,27,0.645,557842432,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,Preservation,e93727f1d8b8e393d0e069d49f804f250cc4e8d21c0ea86b56dbf1bce57781cc,72,116,2,6,6,0.615,485294080,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,WFNOMutationEXP,bf83f8a1fe2d39a1ff8181ffdefaa62b363e0889a54912c04ed3f1d5089306cc,10,31,0,2,1,0.32,410075136,Classical.choice Quot.sound propext

@@ -82,3 +82,13 @@ The four field-write rules share one proof. The crucial qualifier fact is
 that a non-null value cannot have type Bot and therefore cannot flow into
 a Lost slot. Initialization instead transports argument types through the
 constructor and class bounds before establishing field typing.
+
+## Soundness
+
+Both call-site adaptations share static_frame. Its exceptional RO receiver
+case constructs an RDM receiver in its own runtime context. For a successful
+call, call_post transports the caller through heap changes, recovers the
+return variable from the callee's postcondition and applies signature
+refinement before updating the destination. Mutation safety uses successful
+preservation only for a completed first statement. No normal-result
+assumption is made for the failing call body.
