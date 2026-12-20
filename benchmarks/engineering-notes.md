@@ -214,3 +214,11 @@ finite qualifier cases independently of the existential lookup witnesses.
 PackFrame and UnpackFrame similarly separate sequence indexing from
 refinement induction. FrameChain processes overrides from parent to child,
 while ReturnChain moves in the opposite direction.
+
+### Dafny type soundness
+
+Sound uses one induction on the finite derivation to prove preservation
+on success and exclusion of mutation exceptions. The preconditions allow
+null-pointer exceptions. The call case checks the declared frame, transports
+it to the dispatched method, and uses receiver stability and the old heap
+types to move the returned value back to the caller.
