@@ -264,3 +264,7 @@ Dafny timings include resolution of the whole source set, while Lean reads
 compiled imports. RSS excludes solver subprocesses. These measurements
 describe different verification workflows and should not be used for a
 direct ranking of proof checker speed.
+
+Run `python3 benchmarks/coverage.py` after measuring all three systems.
+It checks module hashes and mapping totals, compares the sets of reviewed
+Rocq statements, and lists public gaps. Only the native audits check proofs.

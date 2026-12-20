@@ -1,0 +1,43 @@
+"""Report reviewed coverage and reject stale source measurements. No prover required."""
+import csv
+from hashlib import sha256
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    with (root / path).open() as f:
+        return list(csv.DictReader(f))
+
+
+inventory = read("spec/theorem-mapping.csv")
+results = read("benchmarks/results.csv")
+public = {s for s in (root / "rocq/scripts/public-theorems.txt").read_text().splitlines()
+          if s and not s.startswith("#")}
+reference = {r["module"] + "." + r["name"] for r in inventory}
+assert public <= reference and len(reference) == len(inventory)
+covered = {}
+for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Dafny", "dafny/*.dfy")]:
+    sources = {p.stem: p for p in root.glob(pattern)}
+    rows = [r for r in results if r["system"] == system]
+    assert len(rows) == len(sources) and {r["module"] for r in rows} == sources.keys(), system
+    for row in rows:
+        file = sources[row["module"]]
+        assert row["sha256"] == sha256(file.read_bytes()).hexdigest(), f"Remeasure {file}"
+    if system == "Rocq":
+        print(f"{len(reference)} reference results across {len(sources)} modules")
+        continue
+    mappings = [r for r in inventory if r[system.lower()]]
+    names = {r["module"] + "." + r["name"] for r in mappings}
+    assert len(names) == sum(int(r["mapped"]) for r in rows), system
+    covered[system] = names
+    auxiliary = sum(int(r["auxiliary"]) for r in rows)
+    print(f"{system} covers {len(names)} results including {len(names & public)}/{len(public)} public results"
+          f" and uses {auxiliary} auxiliary declarations")
+    print("Public gaps", *sorted(public - names))
+common = set.intersection(*covered.values())
+print(f"{len(common)} shared reference statements")
+for system, names in covered.items():
+    for name in sorted(names - common):
+        print(system, name)

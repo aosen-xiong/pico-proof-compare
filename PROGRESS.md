@@ -48,9 +48,10 @@ python3 benchmarks/compare-lean.py
 python3 benchmarks/check.py
 python3 benchmarks/measure-rocq.py
 python3 benchmarks/check-dafny.py
+python3 benchmarks/coverage.py
 ```
 
-The last three commands refresh [results.csv](benchmarks/results.csv).
+The three measurement commands refresh [results.csv](benchmarks/results.csv).
 Rocq runs in a temporary copy. The Lean audit rejects unapproved axioms.
 The 212 concrete adaptation equations are reduced by both native kernels.
 
