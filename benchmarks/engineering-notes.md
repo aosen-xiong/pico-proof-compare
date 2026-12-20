@@ -173,3 +173,13 @@ Dafny process, not concurrent solver memory. Empty lemma bodies invoke SMT
 verification of their postconditions. Verification batch counts include
 well-formedness checks and can differ from lemma counts. The finite table
 test reads the same 212 equations as the Lean/Rocq comparison.
+
+### Dafny static semantics
+
+Lookup uses existential natural depths. Stability at larger depths gives
+uniqueness without assuming acyclic tables. Statement typing recurses on
+syntax. Environment well-formedness supplies the receiver and simplifies
+the local-variable index condition. Signature refinement uses finite
+chains. ChainFacts and ParamFacts each establish several projections by
+induction, sharing the proof for all intermediate signatures. The method
+lookup name lemma also proves list membership.

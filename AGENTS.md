@@ -136,7 +136,6 @@ Keep toolchain installation time separate from proof checking.
 
 Maintain:
 
-- fstar/      F* mechanization
 - spec/theorem-mapping.csv
 - benchmarks/results.csv
 - benchmarks/engineering-notes.md
