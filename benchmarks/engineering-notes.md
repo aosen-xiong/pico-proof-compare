@@ -193,3 +193,14 @@ The proof removes repeated locations and bounds the resulting path by
 the cardinality of the heap domain. Executable Boolean predicates implement
 the four decisions. The mapped lemmas prove their specifications, with a
 total Boolean test supplied to the generic existential decision.
+
+### Dafny big-step semantics
+
+Expression evaluation is the graph of a partial function, including the
+null-dereference outcome. Statement evaluation existentially quantifies a
+finite derivation tree. Recursive calls descend into the body witness and
+sequences carry the intermediate state. Leaf rules ignore unused witness
+data. RunUnique proves that all witnesses give the same outcome. A failed
+call propagates the callee state. RunExtends proves preservation of old
+runtime types for every outcome. FieldRead uses inheritance and field
+lookup uniqueness to align the runtime field with its static definition.
