@@ -39,3 +39,14 @@ to share the adaptation functions. Closed equations reduce by rfl.
 Finite assignability cases use decide. Subtyping uses indexed induction
 and inversion, retaining the Lost exception and explicit transitive rules.
 The original Qualifiers.lean is a standalone pilot outside the Lake library.
+
+## Static semantics
+
+Directly substitute equality-bound witnesses in collection, declaration and
+class rules. In particular a root contributes no fields. Factor the two
+field-read, four field-write and two call rules through exhaustive functions
+on method_scope. The special RO-to-RDM call premise is retained. Receiver
+subtyping at an override is qualifier-only, with a separate base premise
+in the refinement step. Induction plus grind handles functional lookup.
+The parameter_backwards and return_forward lemmas factor out transitivity
+in opposite directions, including the intermediate index bound.

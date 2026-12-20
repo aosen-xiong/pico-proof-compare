@@ -1,5 +1,6 @@
 system,toolchain,arch,module,sha256,spec_loc,proof_loc,definitions,mapped,auxiliary,warm_seconds,peak_rss_bytes,axioms
-Lean,leanprover/lean4:v4.37.0,arm64,Syntax,5b992e7b2f71825d5ae327fe3330387870b6458c9147e88aec972b9398c93ca4,119,0,38,0,0,0.625,421920768,
-Lean,leanprover/lean4:v4.37.0,arm64,Helpers,9e31fa357f23f4a4de16f8e57ffe4b5310f478c70787a674b869788ec6ca0bfa,83,65,15,32,0,0.318,405536768,Classical.choice Quot.sound propext
-Lean,leanprover/lean4:v4.37.0,arm64,ViewpointAdaptation,b2ba5bace1ccb35fe0c06f6a2d25fc8f2aeaea4fb90ca76ec127ea512d6d382c,56,8,15,7,0,0.386,391413760,Classical.choice propext
-Lean,leanprover/lean4:v4.37.0,arm64,Subtyping,0290e1ee761164be131120268511807b10c83ba3af52e0fc72093e2f366bbf41,40,26,5,7,0,0.3,397885440,Classical.choice propext
+Lean,leanprover/lean4:v4.37.0,arm64,Syntax,5b992e7b2f71825d5ae327fe3330387870b6458c9147e88aec972b9398c93ca4,119,0,38,0,0,0.537,421576704,
+Lean,leanprover/lean4:v4.37.0,arm64,Helpers,9e31fa357f23f4a4de16f8e57ffe4b5310f478c70787a674b869788ec6ca0bfa,83,65,15,32,0,0.347,404930560,Classical.choice Quot.sound propext
+Lean,leanprover/lean4:v4.37.0,arm64,ViewpointAdaptation,b2ba5bace1ccb35fe0c06f6a2d25fc8f2aeaea4fb90ca76ec127ea512d6d382c,56,8,15,7,0,0.338,391577600,Classical.choice propext
+Lean,leanprover/lean4:v4.37.0,arm64,Subtyping,0290e1ee761164be131120268511807b10c83ba3af52e0fc72093e2f366bbf41,40,26,5,7,0,0.35,398114816,Classical.choice propext
+Lean,leanprover/lean4:v4.37.0,arm64,Typing,efa6544b97769f2062056439efebe5b6c56efcff2231a81b169713237eff03bc,299,295,40,49,6,0.525,458211328,Classical.choice Quot.sound propext

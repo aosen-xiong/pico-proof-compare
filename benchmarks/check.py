@@ -3,7 +3,7 @@ import csv, os, re, subprocess, tempfile, time, hashlib, platform
 from pathlib import Path
 
 rows = list(csv.DictReader(open('spec/theorem-mapping.csv')))
-modules = ['Syntax','Helpers','ViewpointAdaptation','Subtyping']
+modules = ['Syntax','Helpers','ViewpointAdaptation','Subtyping','Typing']
 os.chdir('lean')
 subprocess.run(['lake','build'],check=True)
 env = dict(os.environ, LEAN_PATH=str(Path('.lake/build/lib/lean').resolve()))
