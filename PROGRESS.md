@@ -58,3 +58,4 @@ and 212 adaptation equations. Phases 3–5 remain open.
 Run `make dafny` or `python3 benchmarks/check-dafny.py` for the measured audit.
 The existing AnTT, Agda and Isabelle/HOL work remains separate.
 F* is scheduled after the other six systems. Its verifier was absent from PATH.
+Dafny Phase 3 includes all 16 reachability results (111 cumulative).

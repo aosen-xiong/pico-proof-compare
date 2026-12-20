@@ -183,3 +183,13 @@ the local-variable index condition. Signature refinement uses finite
 chains. ChainFacts and ParamFacts each establish several projections by
 induction, sharing the proof for all intermediate signatures. The method
 lookup name lemma also proves list membership.
+
+### Dafny reachability
+
+Reachability is existence of a finite path with a valid source. A path
+omits the initial location. The empty path permits any equal endpoints,
+including out-of-domain addresses. Search checks the source separately.
+The proof removes repeated locations and bounds the resulting path by
+the cardinality of the heap domain. Executable Boolean predicates implement
+the four decisions. The mapped lemmas prove their specifications, with a
+total Boolean test supplied to the generic existential decision.
