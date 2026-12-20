@@ -1,0 +1,78 @@
+from pico.Syntax use q, q_c, q_r, Mut, Imm, RDM, RO, Lost, Bot, Mut_c, Imm_c, RDM_c, Mut_r, Imm_r, class_table, qualified_type, heap, Loc, runtime_type
+from pico.Typing use qc2q, vpa_mutability_override
+from pico.ViewpointAdaptation use vpa_mutability_runtime, vpa_mutability_qq_abstract_state
+from pico.Subtyping use q_subtype, base_trans, qualified_type_subtype, qualified_type_subtype_base_subtype, qualified_type_subtype_q_subtype
+from pico.Bigstep use context_ok, widen, vpa_mutability_runtime_bound_agree, qualifier_typable_context, typed_at, wf_r_typable, r_type
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl, subst, sym
+from std.Bool use true
+
+-- When the receiver satisfies the declaring class bound, adapting to
+-- that bound first leaves the runtime viewpoint unchanged.
+adapt_agree : (k : q_r) (b : q_c) (u : q) → vpa_mutability_runtime_bound_agree k b ≡ true →
+  vpa_mutability_runtime k (vpa_mutability_qq_abstract_state (qc2q b) u) ≡ vpa_mutability_runtime k u
+unfolding vpa_mutability_runtime vpa_mutability_qq_abstract_state
+adapt_agree Mut_r Imm_c u bad = absurd cc
+adapt_agree Imm_r Mut_c u bad = absurd cc
+adapt_agree Mut_r Mut_c Mut ok = refl
+adapt_agree Mut_r Mut_c Imm ok = refl
+adapt_agree Mut_r Mut_c RDM ok = refl
+adapt_agree Mut_r Mut_c RO ok = refl
+adapt_agree Mut_r Mut_c Lost ok = refl
+adapt_agree Mut_r Mut_c Bot ok = refl
+adapt_agree Imm_r Imm_c Mut ok = refl
+adapt_agree Imm_r Imm_c Imm ok = refl
+adapt_agree Imm_r Imm_c RDM ok = refl
+adapt_agree Imm_r Imm_c RO ok = refl
+adapt_agree Imm_r Imm_c Lost ok = refl
+adapt_agree Imm_r Imm_c Bot ok = refl
+adapt_agree Mut_r RDM_c Mut ok = refl
+adapt_agree Mut_r RDM_c Imm ok = refl
+adapt_agree Mut_r RDM_c RDM ok = refl
+adapt_agree Mut_r RDM_c RO ok = refl
+adapt_agree Mut_r RDM_c Lost ok = refl
+adapt_agree Mut_r RDM_c Bot ok = refl
+adapt_agree Imm_r RDM_c Mut ok = refl
+adapt_agree Imm_r RDM_c Imm ok = refl
+adapt_agree Imm_r RDM_c RDM ok = refl
+adapt_agree Imm_r RDM_c RO ok = refl
+adapt_agree Imm_r RDM_c Lost ok = refl
+adapt_agree Imm_r RDM_c Bot ok = refl
+
+pub override_parameter_qualifier_typable : (qr k : q_r) (b : q_c) (p a : q) →
+  vpa_mutability_runtime_bound_agree k b ≡ true → qualifier_typable_context qr p k →
+  q_subtype (vpa_mutability_qq_abstract_state (qc2q b) p) a → qualifier_typable_context qr a k
+override_parameter_qualifier_typable qr k b p a ok h sub =
+  widen qr k sub (subst (context_ok qr) (sym (adapt_agree k b p ok)) h)
+
+pub override_return_qualifier_typable : (qr k : q_r) (b : q_c) (a p : q) →
+  vpa_mutability_runtime_bound_agree k b ≡ true → qualifier_typable_context qr a k →
+  q_subtype a (vpa_mutability_qq_abstract_state (qc2q b) p) → qualifier_typable_context qr p k
+override_return_qualifier_typable qr k b a p ok h sub =
+  subst (context_ok qr) (adapt_agree k b p ok) (widen qr k sub h)
+
+parameter_at : (CT : class_table) (p a : qualified_type) (k : q_r) (b : q_c) (o : Option runtime_type) →
+  vpa_mutability_runtime_bound_agree k b ≡ true → typed_at CT p k o →
+  qualified_type_subtype CT (vpa_mutability_override b p) a → typed_at CT a k o
+parameter_at CT p a k b none ok h sub = absurd h
+parameter_at CT p a k b (some t) ok h sub =
+  (base_trans h.0 (qualified_type_subtype_base_subtype sub),
+   override_parameter_qualifier_typable t.rqtype k b p.sqtype a.sqtype ok h.1 (qualified_type_subtype_q_subtype sub))
+
+pub wf_r_typable_override_parameter : {CT : class_table} {h : heap} {i : Loc} {p a : qualified_type} {k : q_r} {b : q_c} →
+  vpa_mutability_runtime_bound_agree k b ≡ true → wf_r_typable CT h i p k →
+  qualified_type_subtype CT (vpa_mutability_override b p) a → wf_r_typable CT h i a k
+wf_r_typable_override_parameter {CT} {h} {i} {p} {a} {k} {b} = parameter_at CT p a k b (r_type h i)
+
+return_at : (CT : class_table) (p a : qualified_type) (k : q_r) (b : q_c) (o : Option runtime_type) →
+  vpa_mutability_runtime_bound_agree k b ≡ true → typed_at CT a k o →
+  qualified_type_subtype CT a (vpa_mutability_override b p) → typed_at CT p k o
+return_at CT p a k b none ok h sub = absurd h
+return_at CT p a k b (some t) ok h sub =
+  (base_trans h.0 (qualified_type_subtype_base_subtype sub),
+   override_return_qualifier_typable t.rqtype k b a.sqtype p.sqtype ok h.1 (qualified_type_subtype_q_subtype sub))
+
+pub wf_r_typable_override_return : {CT : class_table} {h : heap} {i : Loc} {a p : qualified_type} {k : q_r} {b : q_c} →
+  vpa_mutability_runtime_bound_agree k b ≡ true → wf_r_typable CT h i a k →
+  qualified_type_subtype CT a (vpa_mutability_override b p) → wf_r_typable CT h i p k
+wf_r_typable_override_return {CT} {h} {i} {a} {p} {k} {b} = return_at CT p a k b (r_type h i)

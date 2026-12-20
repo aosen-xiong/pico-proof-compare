@@ -60,8 +60,29 @@ the whole project, then checks each module in isolation with its dependencies
 in scope. The sum of filtered verification batches must equal the whole run.
 These counts include well-formedness obligations.
 
+## Big-step semantics and the two public gaps
+
+Rocq's SBS_Call rule evaluates the method body as a premise. Its caller
+environment is available in that rule when the result is returned. The
+evaluation judgment has no explicit control stack. The two public gaps
+above use a separate stack of proof witnesses to reason about suspended
+callers. The history theorem preserves the live history invariant. The
+field theorem uses that invariant to preserve a field at a protected
+location. Both quantify over admissible histories, including nonempty
+stacks. The Lean and Dafny proofs track frame labels instead. They prove
+the four requested state results without establishing equivalence of
+these two auxiliary invariants.
+
 ## Other systems
 
-AnTT has partial coverage from the original snapshot. Agda and Isabelle/HOL
-have unchecked starter files. Their native verifiers were unavailable here.
-F* is scheduled after the other six systems.
+Agda 2.9.0 checks the 46 Phase 1 results in safe mode and all 212 adaptation
+equations. Run `make agda` and `python3 benchmarks/compare-agda.py`.
+
+AnTT at 3237c14 checks 354 declarations on macOS arm64 with zero holes.
+The new Override module proves four results from Properties.v. The mapping
+records those four separately from the pre-existing snapshot, whose prior
+coverage is described in [NEXT-STAGE.md](antt/NEXT-STAGE.md). The callee
+frame and full statement preservation remain open. Use `make antt-native`
+for a fresh check or `make antt` with both kernels on Linux.
+
+Isabelle/HOL has an unchecked starter. F* is scheduled after the other six systems.

@@ -5,9 +5,9 @@ This repository compares mechanizations of the same PICO calculus. Start with [q
 | Directory | System | Status |
 |---|---|---|
 | rocq | Rocq | Reference snapshot of [pico-rocq](https://github.com/aosen-xiong/pico-rocq/tree/5a085ce10194284053ba4051672b9d0f9117600d) |
-| antt | Rattle / AnTT | Partial port with checked typing, evaluation, and dispatch. See [coverage](antt/NEXT-STAGE.md). |
+| antt | Rattle / AnTT | Partial port with checked typing, evaluation, dispatch, and override typing. See [coverage](antt/NEXT-STAGE.md). |
 | lean | Lean 4 | See [progress](PROGRESS.md) |
-| agda | Agda | Unchecked starter proof |
+| agda | Agda | Phase 1 verified in safe mode |
 | isabelle | Isabelle/HOL | Unchecked starter proof |
 | dafny | Dafny | See [progress](PROGRESS.md) |
 | fstar | F* | Scheduled after the other six systems |

@@ -243,7 +243,7 @@ pub vpa_mutability_tt_sctype_readonly_state : (T U : qualified_type) → (vpa_mu
 unfolding vpa_mutability_tt_readonly_state
 vpa_mutability_tt_sctype_readonly_state T U = refl
 
-widen : (qr ctx : q_r) {u v : q} → q_subtype u v → qualifier_typable_context qr u ctx → qualifier_typable_context qr v ctx
+pub widen : (qr ctx : q_r) {u v : q} → q_subtype u v → qualifier_typable_context qr u ctx → qualifier_typable_context qr v ctx
 unfolding vpa_mutability_runtime
 widen qr ctx (q_refl p) h = h
 widen Mut_r Mut_r q_rd h = tt

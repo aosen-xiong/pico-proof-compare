@@ -268,3 +268,32 @@ direct ranking of proof checker speed.
 Run `python3 benchmarks/coverage.py` after measuring all three systems.
 It checks module hashes and mapping totals, compares the sets of reviewed
 Rocq statements, and lists public gaps. Only the native audits check proofs.
+
+### Agda foundations
+
+Agda 2.9.0 uses only builtin types and equality with --safe. InDom is the
+inductive evidence that an index is below the list length. Ordinary has
+exactly the five non-Lost constructors. Qualifiers.sound and complete
+relate the existing Boolean decision to the inductive judgment. Helpers
+specializes get for static, runtime and heap lookups. Agda uses hyphens
+for names containing keywords such as abstract. The finite test translates
+the AnTT table into 212 Agda equality goals after comparing it with Rocq.
+
+### AnTT override typing
+
+The parameter and return proofs transport evidence in opposite directions
+along adapt_agree. This lemma states that applying a compatible class bound
+before runtime adaptation gives the same qualifier. Both use the existing
+widen proof, now exported. The native macOS check uses --no-cache because
+the pinned cache reader needs Linux /proc and ELF build IDs. The second
+kernel is Linux-only. The original dual-kernel log predates Override.
+
+Run python3 benchmarks/check-ports.py on macOS. Agda measurements use
+fresh source copies with imports checked in dependency order. AnTT checks
+Override including all imported dependencies. Peak RSS comes from wait4.
+Counts treat standalone type declarations as definitions and split proof
+equations from their signatures. The local binaries under .tools/bin are
+excluded from Git. The pinned AnTT source built with stable Rust 1.97.1
+in 165 seconds, excluded from proof times. The official Agda 2.9.0 macOS
+arm64 archive matched its release SHA-256 digest
+7865f46ce9eba13b2620405a59b2316ce38ec3b14a50a860546f45173a82d343.
