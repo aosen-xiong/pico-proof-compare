@@ -72,3 +72,13 @@ the induction cases. Induction with grind and the three determinism
 lemmas suffices for statement determinism. The stronger eval_preserves_objects
 also covers exceptional outcomes. Field reads use inherited field lookup
 and a separate finite qualifier lemma.
+
+## Runtime properties
+
+A shared preservesTypes relation transports values and existing objects
+through writes and allocation. A pointwise characterization of configurations
+uses Forall2, enabling relational composition in the callee-frame proof.
+The four field-write rules share one proof. The crucial qualifier fact is
+that a non-null value cannot have type Bot and therefore cannot flow into
+a Lost slot. Initialization instead transports argument types through the
+constructor and class bounds before establishing field typing.

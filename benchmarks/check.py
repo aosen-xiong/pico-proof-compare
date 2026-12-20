@@ -3,7 +3,7 @@ import csv, os, re, subprocess, tempfile, time, hashlib, platform
 from pathlib import Path
 
 rows = list(csv.DictReader(open('spec/theorem-mapping.csv')))
-modules = ['Syntax','Helpers','ViewpointAdaptation','Subtyping','Typing','Reachability','Bigstep']
+modules = ['Syntax','Helpers','ViewpointAdaptation','Subtyping','Typing','Reachability','Bigstep','Properties']
 os.chdir('lean')
 subprocess.run(['lake','build'],check=True)
 env = dict(os.environ, LEAN_PATH=str(Path('.lake/build/lib/lean').resolve()))
@@ -12,10 +12,11 @@ results = []
 for mod in modules:
     path = Path('Pico',mod+'.lean')
     src = path.read_text()
-    names = re.findall(r'^(?:theorem|def) (\w+)',src,re.M)
+    names = re.findall(r"^(?:theorem|def) ([\w.']+)",src,re.M)
     mapped = [r['lean'].split('.')[-1] for r in rows if r['module']==mod and r['lean']]
     assert set(mapped) <= set(names)
-    names = [n for n in names if n in mapped or ("theorem "+n) in src or n.endswith("_dec")]
+    theorems = re.findall(r"^theorem ([\w.']+)",src,re.M)
+    names = [n for n in names if n in mapped or n in theorems or n.endswith("_dec")]
     assert not re.search(r'\b(sorry|admit|axiom|unsafe)\b',src)
     with tempfile.TemporaryDirectory() as tmp:
         audit = Path(tmp,'Audit.lean')
