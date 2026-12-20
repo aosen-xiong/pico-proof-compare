@@ -222,3 +222,10 @@ on success and exclusion of mutation exceptions. The preconditions allow
 null-pointer exceptions. The call case checks the declared frame, transports
 it to the dispatched method, and uses receiver stability and the old heap
 types to move the returned value back to the caller.
+
+### Dafny immutable roots
+
+ImmPath propagates immutability over a finite abstract path. ImmSlot
+inducts on successful evaluation, tracking a single field of an immutable
+object. WriteSlot uses static and dynamic assignability agreement and also
+works for non-mutable static receivers. Strict scopes protect all fields.
