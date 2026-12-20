@@ -59,3 +59,16 @@ computational results count both as definitions and mapped results.
 The audit includes decision functions ending in _dec. Path simplification
 removes repeated starts by taking a suffix. List.Nodup.length_le_of_subset
 bounds the result by the length of List.range, avoiding a finite set library.
+
+## Big-step semantics
+
+Represent a successful option match with an existential witness and
+equality. In fieldTyped, r_type success entails that the object exists.
+Use valueTyped for the null/non-null split. The context rule adds Lost
+to the heap rule after runtime adaptation. Non-OK method outcomes expose
+the callee environment. Sequence rules split on the first outcome and
+propagate any second outcome. Substituting equality parameters reduces
+the induction cases. Induction with grind and the three determinism
+lemmas suffices for statement determinism. The stronger eval_preserves_objects
+also covers exceptional outcomes. Field reads use inherited field lookup
+and a separate finite qualifier lemma.

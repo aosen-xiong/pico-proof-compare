@@ -5,6 +5,6 @@ Use make lean for the port and python3 benchmarks/check.py for a fresh audit.
 - Reference compiled. See spec/dependencies.dot and spec/theorem-mapping.csv.
 - Lean Phase 1 verified, 32 Helpers, 7 ViewpointAdaptation and 7 Subtyping results.
   Syntax has no named proofs.
-- Lean Phase 2 verified, all 49 Typing results. Phase 3 has all 16 Reachability results. Bigstep, Properties and Phases 4–5 pending.
+- Lean Phase 2 verified, all 49 Typing results. Phase 3 has all 16 Reachability results. All 20 Bigstep results verified. Properties and Phases 4–5 pending.
 - Existing AnTT and other pilots have not been re-audited.
 - F* follows the other six systems. No F* executable found on PATH.
