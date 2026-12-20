@@ -1,0 +1,215 @@
+-- Port of Helpers.v. The shared gget and find_class definitions are in Subtyping.
+from pico.Syntax use Loc, heap, Obj, value, r_env, s_env, qualified_type, class_table, class_name, class_def, q_c, runtime_type, fields_mapping, set_vars
+from pico.Subtyping use gget, find_class
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌, ◌≤◌
+from std.List use List, [], ◌∷◌, ◌++◌
+from native.List use length, set, length-set
+from std.Option use Option, some, none, some_inj
+from std.Bool use Bool, true, false, ◌&&◌
+from std.Path use refl, ap, subst, sym, ◌≡◌
+from std.Logic use ◌≢◌
+
+abbrev pub runtime_getObj : heap → Loc → Option Obj
+runtime_getObj = gget
+abbrev pub getVal : List value → Loc → Option value
+getVal = gget
+abbrev pub runtime_getVal : r_env → Loc → Option value
+runtime_getVal rΓ = gget rΓ.vars
+abbrev pub static_getType : s_env → Loc → Option qualified_type
+static_getType = gget
+
+abbrev pub mapM_cons : {B : Type 0} → Option B → Option (List B) → Option (List B)
+mapM_cons (some y) (some ys) = some (y ∷ ys)
+mapM_cons none ys = none
+mapM_cons (some y) none = none
+
+abbrev pub mapM : {A B : Type 0} → (A → Option B) → List A → Option (List B)
+mapM f [] = some []
+mapM f (x ∷ xs) = mapM_cons (f x) (mapM f xs)
+
+abbrev pub static_getType_list : s_env → List Loc → Option (List qualified_type)
+static_getType_list sΓ = mapM (static_getType sΓ)
+
+abbrev pub runtime_lookup_list : r_env → List Loc → Option (List value)
+runtime_lookup_list rΓ = mapM (runtime_getVal rΓ)
+
+mapM_length_cons : {B : Type 0} (n : ℕ) (o : Option B) (os : Option (List B))
+  (ys : List B) → ((zs : List B) → os ≡ some zs → length zs ≡ n) →
+  mapM_cons o os ≡ some ys → length ys ≡ suc n
+mapM_length_cons n none os ys ih h = absurd cc
+mapM_length_cons n (some y) none ys ih h = absurd cc
+mapM_length_cons n (some y) (some zs) ys ih h =
+  rw (← some_inj.0 h, ih zs refl) refl
+
+pub mapM_length : {A B : Type 0} (f : A → Option B) (xs : List A) (ys : List B) →
+  mapM f xs ≡ some ys → length ys ≡ length xs
+mapM_length f [] ys h = ap length (sym (some_inj.0 h))
+mapM_length f (x ∷ xs) ys h =
+  mapM_length_cons (length xs) (f x) (mapM f xs) ys (mapM_length f xs) h
+
+pub static_getType_list_preserves_length : (sΓ : s_env) (args : List Loc)
+  (argtypes : List qualified_type) → static_getType_list sΓ args ≡ some argtypes →
+  length argtypes ≡ length args
+static_getType_list_preserves_length sΓ args argtypes h =
+  mapM_length (static_getType sΓ) args argtypes h
+
+abbrev pub forallb2 : {A B : Type 0} → (A → B → Bool) → List A → List B → Bool
+forallb2 f [] [] = true
+forallb2 f [] (y ∷ ys) = false
+forallb2 f (x ∷ xs) [] = false
+forallb2 f (x ∷ xs) (y ∷ ys) = f x y && forallb2 f xs ys
+
+abbrev pub update : {X : Type 0} → ℕ → X → List X → List X
+update p v l = set l p v
+
+abbrev pub update_r_env_value : r_env → Loc → value → r_env
+update_r_env_value rΓ l v = record { vars = update l v rΓ.vars }
+
+pub update_same : {X : Type 0} (p : ℕ) (v : X) (l : List X) →
+  p < length l → gget (update p v l) p ≡ some v
+update_same p v [] h = absurd omega
+update_same zero v (x ∷ xs) h = refl
+update_same (suc p) v (x ∷ xs) h = update_same p v xs omega
+
+pub runtime_getObj_update_same : (h : heap) (l : Loc) (o : Obj) →
+  l < length h → runtime_getObj (update l o h) l ≡ some o
+runtime_getObj_update_same h l o p = update_same l o h p
+
+pub runtime_getVal_update_same : (rΓ : r_env) (l : Loc) (v : value) →
+  l < length rΓ.vars → runtime_getVal (update_r_env_value rΓ l v) l ≡ some v
+runtime_getVal_update_same rΓ l v p = update_same l v rΓ.vars p
+
+pub update_diff : {X : Type 0} (p p' : ℕ) (v : X) (l : List X) →
+  p ≢ p' → gget (update p v l) p' ≡ gget l p'
+update_diff p p' v [] h = refl
+update_diff zero zero v (x ∷ xs) h = absurd (h refl)
+update_diff zero (suc p') v (x ∷ xs) h = refl
+update_diff (suc p) zero v (x ∷ xs) h = refl
+update_diff (suc p) (suc p') v (x ∷ xs) h = update_diff p p' v xs (λ e. h (ap suc e))
+
+pub runtime_getObj_update_diff : (h : heap) (l l' : Loc) (o : Obj) →
+  l ≢ l' → runtime_getObj (update l o h) l' ≡ runtime_getObj h l'
+runtime_getObj_update_diff h l l' o p = update_diff l l' o h p
+
+pub runtime_getVal_update_diff : (rΓ : r_env) (l l' : Loc) (v : value) →
+  l ≢ l' → runtime_getVal (update_r_env_value rΓ l v) l' ≡ runtime_getVal rΓ l'
+runtime_getVal_update_diff rΓ l l' v p = update_diff l l' v rΓ.vars p
+
+pub update_length : {X : Type 0} (p : ℕ) (v : X) (l : List X) →
+  length (update p v l) ≡ length l
+update_length p v l = length-set l p v
+
+pub gget_dom : {X : Type 0} (l : List X) (C : Loc) (x : X) →
+  gget l C ≡ some x → C < length l
+gget_dom [] C x h = absurd cc
+gget_dom (y ∷ ys) zero x h = omega
+gget_dom (y ∷ ys) (suc C) x h = omega (gget_dom ys C x h)
+
+pub gget_not_dom : {X : Type 0} (l : List X) (C : Loc) →
+  gget l C ≡ none → length l ≤ C
+gget_not_dom [] C h = omega
+gget_not_dom (y ∷ ys) zero h = absurd cc
+gget_not_dom (y ∷ ys) (suc C) h = omega (gget_not_dom ys C h)
+
+pub runtime_getObj_dom : (l : Loc) (o : Obj) (h : heap) → runtime_getObj h l ≡ some o → l < length h
+runtime_getObj_dom l o h p = gget_dom h l o p
+pub runtime_getObj_not_dom : (l : Loc) (h : heap) → runtime_getObj h l ≡ none → length h ≤ l
+runtime_getObj_not_dom l h p = gget_not_dom h l p
+pub getVal_dom : (l : Loc) (v : value) (ρ : List value) → getVal ρ l ≡ some v → l < length ρ
+getVal_dom l v ρ p = gget_dom ρ l v p
+pub getVal_not_dom : (l : Loc) (ρ : List value) → getVal ρ l ≡ none → length ρ ≤ l
+getVal_not_dom l ρ p = gget_not_dom ρ l p
+pub runtime_getVal_dom : (l : Loc) (v : value) (ρ : r_env) → runtime_getVal ρ l ≡ some v → l < length ρ.vars
+runtime_getVal_dom l v ρ p = gget_dom ρ.vars l v p
+pub runtime_getVal_not_dom : (l : Loc) (ρ : r_env) → runtime_getVal ρ l ≡ none → length ρ.vars ≤ l
+runtime_getVal_not_dom l ρ p = gget_not_dom ρ.vars l p
+pub static_getType_dom : (l : Loc) (T : qualified_type) (sΓ : s_env) → static_getType sΓ l ≡ some T → l < length sΓ
+static_getType_dom l T sΓ p = gget_dom sΓ l T p
+pub static_getType_not_dom : (l : Loc) (sΓ : s_env) → static_getType sΓ l ≡ none → length sΓ ≤ l
+static_getType_not_dom l sΓ p = gget_not_dom sΓ l p
+
+pub gget_Some : {A : Type 0} (l : List A) (n : ℕ) →
+  n < length l → (x : A) × (gget l n ≡ some x)
+gget_Some [] n h = absurd omega
+gget_Some (x ∷ xs) zero h = (x, refl)
+gget_Some (x ∷ xs) (suc n) h = gget_Some xs n omega
+
+pub runtime_getObj_Some : (σ : heap) (l : Loc) → l < length σ →
+  (C : runtime_type) × (ω : fields_mapping) ×
+  (runtime_getObj σ l ≡ some (record { rt_type = C; fields_map = ω }))
+runtime_getObj_Some σ l h = let w = gget_Some σ l h in (w.0.rt_type, w.0.fields_map, w.1)
+
+pub gget_last : {A : Type 0} (l : List A) (v : A) → gget (l ++ (v ∷ [])) (length l) ≡ some v
+gget_last [] v = refl
+gget_last (x ∷ xs) v = gget_last xs v
+
+pub gget_last2 : {A : Type 0} (l : List A) (v : A) (i : ℕ) →
+  i < length l → gget (l ++ (v ∷ [])) i ≡ gget l i
+gget_last2 [] v i h = absurd omega
+gget_last2 (x ∷ xs) v zero h = refl
+gget_last2 (x ∷ xs) v (suc i) h = gget_last2 xs v i omega
+
+pub runtime_getObj_last : (σ : heap) (C : runtime_type) (ρ : fields_mapping) →
+  runtime_getObj (σ ++ (record { rt_type = C; fields_map = ρ } ∷ [])) (length σ) ≡ some (record { rt_type = C; fields_map = ρ })
+runtime_getObj_last σ C ρ = gget_last σ (record { rt_type = C; fields_map = ρ })
+pub runtime_getObj_last2 : (σ : heap) (C : runtime_type) (ρ : fields_mapping) (l : Loc) →
+  l < length σ → runtime_getObj (σ ++ (record { rt_type = C; fields_map = ρ } ∷ [])) l ≡ runtime_getObj σ l
+runtime_getObj_last2 σ C ρ l h = gget_last2 σ (record { rt_type = C; fields_map = ρ }) l h
+pub static_getType_last : (Σ : s_env) (T : qualified_type) →
+  static_getType (Σ ++ (T ∷ [])) (length Σ) ≡ some T
+static_getType_last Σ T = gget_last Σ T
+pub runtime_getVal_last : (rΓ : r_env) (v : value) →
+  runtime_getVal (set_vars rΓ (rΓ.vars ++ (v ∷ []))) (length rΓ.vars) ≡ some v
+runtime_getVal_last rΓ v = gget_last rΓ.vars v
+pub runtime_getVal_last2 : (rΓ : r_env) (x : Loc) (v : value) →
+  x < length rΓ.vars → runtime_getVal (set_vars rΓ (rΓ.vars ++ (v ∷ []))) x ≡ runtime_getVal rΓ x
+runtime_getVal_last2 rΓ x v h = gget_last2 rΓ.vars v x h
+
+pub data Forall {A : Type 0} (P : A → Type 0) : List A → Type 0 where
+  Forall_nil : Forall P []
+  Forall_cons : {x : A} {xs : List A} → P x → Forall P xs → Forall P (x ∷ xs)
+
+pub data Forall2 {A B : Type 0} (P : A → B → Type 0) : List A → List B → Type 0 where
+  Forall2_nil : Forall2 P [] []
+  Forall2_cons : {x : A} {y : B} {xs : List A} {ys : List B} →
+    P x y → Forall2 P xs ys → Forall2 P (x ∷ xs) (y ∷ ys)
+
+pub Forall_nth_error : {A : Type 0} (P : A → Type 0) {l : List A}
+  (n : ℕ) (x : A) → Forall P l → gget l n ≡ some x → P x
+Forall_nth_error P n x Forall_nil h = absurd cc
+Forall_nth_error P zero x (Forall_cons p ps) h = subst P (some_inj.0 h) p
+Forall_nth_error P (suc n) x (Forall_cons p ps) h = Forall_nth_error P n x ps h
+
+pub find_class_dom : (CT : class_table) (C : class_name) (x : class_def) →
+  find_class CT C ≡ some x → C < length CT
+find_class_dom CT C x h = gget_dom CT C x h
+pub find_class_Some : (CT : class_table) (C : class_name) →
+  C < length CT → (d : class_def) × (find_class CT C ≡ some d)
+find_class_Some CT C h = gget_Some CT C h
+
+abbrev pub bound : class_table → class_name → Option q_c
+bound CT C = elim (find_class CT C) [ none ↦ none | some d ↦ some d.signature.class_qualifier ]
+
+pub Forall_update : {A : Type 0} (P : A → Type 0) {l : List A} (n : ℕ) (v : A) →
+  Forall P l → P v → n < length l → Forall P (update n v l)
+Forall_update P n v Forall_nil pv h = absurd omega
+Forall_update P zero v (Forall_cons p ps) pv h = Forall_cons pv ps
+Forall_update P (suc n) v (Forall_cons p ps) pv h = Forall_cons p (Forall_update P n v ps pv omega)
+
+pub nth_error_Some_exists : {A : Type 0} (l : List A) (i : ℕ) →
+  i < length l → (x : A) × (gget l i ≡ some x)
+nth_error_Some_exists = gget_Some
+
+pub Forall2_nth_error : {A B : Type 0} (P : A → B → Type 0) {l1 : List A} {l2 : List B}
+  (i : ℕ) (a : A) (b : B) → Forall2 P l1 l2 →
+  gget l1 i ≡ some a → gget l2 i ≡ some b → P a b
+Forall2_nth_error P i a b Forall2_nil ha hb = absurd cc
+Forall2_nth_error P zero a b (Forall2_cons p ps) ha hb = rw (← some_inj.0 ha, ← some_inj.0 hb) p
+Forall2_nth_error P (suc i) a b (Forall2_cons p ps) ha hb = Forall2_nth_error P i a b ps ha hb
+
+pub Forall2_update : {A B : Type 0} (P : A → B → Type 0) {la : List A} {lb : List B} (f : ℕ) (a : A) →
+  Forall2 P la lb → f < length lb → ((b : B) → gget lb f ≡ some b → P a b) →
+  Forall2 P (update f a la) lb
+Forall2_update P f a Forall2_nil h hp = absurd omega
+Forall2_update P zero a (Forall2_cons p ps) h hp = Forall2_cons (hp _ refl) ps
+Forall2_update P (suc f) a (Forall2_cons p ps) h hp = Forall2_cons p (Forall2_update P f a ps omega hp)

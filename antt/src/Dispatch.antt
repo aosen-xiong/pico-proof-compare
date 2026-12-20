@@ -1,0 +1,592 @@
+from pico.Syntax use field_def, class_table, class_def, method_def, method_sig, qualified_type, s_env, q, q_c, Mut, Imm, Lost, RDM, RO, Bot, Mut_c, Imm_c, RDM_c
+from pico.Typing use qc2q, vpa_mutability_override, signature_has_no_mutable_roots, wf_class_table, wf_class, WFObjectDef, WFOtherDef, CollectFields, CF_Object, CF_Inherit, wf_method, wf_senv, wf_stypeuse, gget_method, FindMethodWithName, FOM_Here, FOM_Super, find_method_with_name_deterministic, find_class_cname_consistent, method_signature_refinement, msr_refl, msr_trans, msr_override, wf_method_receiver_class, stmt_typing_wf_env
+from pico.Subtyping use q_refl, q_rd, q_bot, qualified_type_subtype, qualified_type_subtype_q_subtype, find_class, gget, parent_lookup, base_subtype, base_trans, base_extends, base_refl, base_subtype_domain, q_subtype
+from pico.Helpers use gget_dom, gget_Some, Forall2_nth_error, Forall, Forall_cons, Forall_nil, Forall_nth_error, find_class_Some, bound
+from pico.Bigstep use member, Forall2_length
+from pico.ViewpointAdaptation use vpa_mutability_qq_abstract_state, vpa_mutability_bound
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌
+from native.Bool use eqb-eq-true_iff
+from native.List use length
+from std.List use ◌++◌, List, [], ◌∷◌
+from std.Path use ap, refl, subst, sym, ◌≡◌
+from std.Option use Option, some, none
+from std.Logic use inl, inr, ◌⊎◌
+
+use_dom : (CT : class_table) (u : q) (c : ℕ) (o : Option q_c) →
+  (elim o [ none ↦ ⊥ | some b ↦ q_subtype (vpa_mutability_bound u b) u × (c < length CT) ]) → c < length CT
+use_dom CT u c none h = absurd h
+use_dom CT u c (some b) h = h.1
+pub senv_var_domain : {CT : class_table} {Γ : s_env} {i : ℕ} {T : qualified_type} → wf_senv CT Γ → gget Γ i ≡ some T → T.sctype < length CT
+senv_var_domain {CT} {Γ} {i} {T} w p = use_dom CT T.sqtype T.sctype (bound CT T.sctype)
+  (Forall_nth_error (λ U. wf_stypeuse CT U.sqtype U.sctype) i T w.1 p)
+
+method_hit : (ds : List method_def) (m : ℕ) (d : method_def) →
+  gget_method ds m ≡ some d → member d ds × (d.msignature.mname ≡ m)
+method_hit [] m d h = absurd cc
+method_hit (x ∷ xs) m d h = grind_qf (method_hit xs m d, eqb-eq-true_iff x.msignature.mname m)
+
+pub gget_method_name_consistent : (ds : List method_def) (m : ℕ) (d : method_def) →
+  gget_method ds m ≡ some d → d.msignature.mname ≡ m
+gget_method_name_consistent ds m d h = (method_hit ds m d h).1
+pub find_method_with_name_consistent : {CT : class_table} {C m : ℕ} {d : method_def} →
+  FindMethodWithName CT C m d → d.msignature.mname ≡ m
+find_method_with_name_consistent (FOM_Here h s k) = gget_method_name_consistent _ _ _ k
+find_method_with_name_consistent (FOM_Super h s k p u) = find_method_with_name_consistent u
+
+pub find_overriding_method_deterministic : {CT : class_table} {C m : ℕ} {d e : method_def} →
+  wf_class_table CT → C < length CT → FindMethodWithName CT C m d → FindMethodWithName CT C m e → d ≡ e
+find_overriding_method_deterministic w dom p k = find_method_with_name_deterministic p k
+
+all_mem : {A : Type 0} (P : A → Type 0) {xs : List A} (x : A) → Forall P xs → member x xs → P x
+all_mem P x Forall_nil p = absurd p
+all_mem P x (Forall_cons h t) p = elim p [ inl e ↦ subst P e h | inr m ↦ all_mem P x t m ]
+
+class_at : {CT : class_table} {i : ℕ} {d : class_def} → wf_class_table CT → find_class CT i ≡ some d → wf_class CT d
+class_at {CT} {i} {d} w p = Forall_nth_error (wf_class CT) i d w.0 p
+
+order : {CT : class_table} {d : class_def} {D : ℕ} → wf_class CT d → d.signature.super ≡ some D → D < d.signature.cname
+order (WFObjectDef h b c d e f g j) p = absurd cc
+order (WFOtherDef h e l w) p = rw e (grind_qf)
+pub parent_implies_strict_ordering : {CT : class_table} {C D : ℕ} {d : class_def} →
+  wf_class_table CT → C < length CT → find_class CT C ≡ some d → d.signature.super ≡ some D → D < C
+parent_implies_strict_ordering {CT} {C} {D} {d} w dom p s = rw (← find_class_cname_consistent CT C d w p) (order (class_at w p) s)
+
+collect : (n : ℕ) {CT : class_table} (c : ℕ) → wf_class_table CT → c < length CT → c < n →
+  (fs : List field_def) × CollectFields CT c fs
+collect zero c w dom l = absurd omega
+collect (suc n) {CT} c w dom l =
+  let d = find_class_Some CT c dom in
+  step d.0.signature.super refl (λ i h. collect n i w omega omega)
+  where
+    step : (o : Option ℕ) → (find_class_Some CT c dom).0.signature.super ≡ o →
+      ((i : ℕ) → i < c → (fs : List field_def) × CollectFields CT i fs) →
+      (fs : List field_def) × CollectFields CT c fs
+    step none e ih = ([], CF_Object (find_class_Some CT c dom).1 e)
+    step (some i) e ih =
+      let d = find_class_Some CT c dom in
+      let p = ih i (parent_implies_strict_ordering w dom d.1 e) in
+      (p.0 ++ d.0.body.fields, CF_Inherit d.1 e p.1 refl)
+
+pub collect_fields_exists : (CT : class_table) (c : ℕ) → wf_class_table CT → c < length CT →
+  (fs : List field_def) × CollectFields CT c fs
+collect_fields_exists CT c w dom = collect (length CT) c w dom dom
+
+local_wf : {CT : class_table} {d : class_def} {md : method_def} →
+  wf_class CT d → member md d.body.methods → wf_method CT d.signature.cname md
+local_wf (WFObjectDef h b c d e f g j) m = absurd (rw d at m)
+local_wf {CT} {d} {md} (WFOtherDef h e l w) m = all_mem (wf_method CT d.signature.cname) md w.0.1.0 m
+pub method_lookup_wf_class : {CT : class_table} {C : ℕ} {md : method_def} {d : class_def} →
+  wf_class_table CT → C < length CT → find_class CT C ≡ some d → member md d.body.methods → wf_method CT C md
+method_lookup_wf_class {CT} {C} {md} {d} w dom p m =
+  subst (λ i. wf_method CT i md) (find_class_cname_consistent CT C d w p) (local_wf (class_at w p) m)
+
+pub method_lookup_in_wellformed_inherited : {CT : class_table} {C m : ℕ} {md : method_def} →
+  wf_class_table CT → C < length CT → FindMethodWithName CT C m md →
+  (D : ℕ) × (d : class_def) × base_subtype CT C D × (find_class CT D ≡ some d) × member md d.body.methods × wf_method CT D md
+method_lookup_in_wellformed_inherited {CT} {C} {m} {md} w dom (FOM_Here {d = d} {om = om} h e g) =
+  let mem = subst (member md) e (method_hit om m md g).0 in
+  (C, d, base_refl dom, h, mem, method_lookup_wf_class w dom h mem)
+method_lookup_in_wellformed_inherited {CT} {C} w dom (FOM_Super {parent = i} h e g s p) =
+  let l = parent_implies_strict_ordering w dom h s in
+  let z = method_lookup_in_wellformed_inherited w (omega l) p in
+  let edge : parent_lookup CT C ≡ some i = rw h s in
+  (z.0, z.1, base_trans (base_extends dom (omega l) edge) z.2, z.3, z.4, z.5)
+
+lift_method : {CT : class_table} {C D m : ℕ} {md : method_def} {d : class_def} →
+  find_class CT C ≡ some d → d.signature.super ≡ some D → FindMethodWithName CT D m md →
+  (x : method_def) × FindMethodWithName CT C m x
+lift_method {CT} {C} {D} {m} {md} {d} p s k = step (gget_method d.body.methods m) refl
+  where
+    step : (o : Option method_def) → gget_method d.body.methods m ≡ o → (x : method_def) × FindMethodWithName CT C m x
+    step none h = (md, FOM_Super p refl h s k)
+    step (some x) h = (x, FOM_Here p refl h)
+
+pub method_inheritance_exists : {CT : class_table} {C D m : ℕ} {md : method_def} →
+  wf_class_table CT → base_subtype CT C D → FindMethodWithName CT D m md → (x : method_def) × FindMethodWithName CT C m x
+method_inheritance_exists {md = md} w (base_refl dom) k = (md, k)
+method_inheritance_exists w (base_trans p r) k = method_inheritance_exists w p (method_inheritance_exists w r k).1
+method_inheritance_exists {CT} {C} w (base_extends dom dd eq) k =
+  let z = find_class_Some CT C dom in
+  lift_method z.1 (rw z.1 at eq) k
+
+direct : {CT : class_table} {C D m : ℕ} {x y : method_def} → wf_class_table CT →
+  C < length CT → D < length CT → parent_lookup CT C ≡ some D →
+  FindMethodWithName CT C m x → FindMethodWithName CT D m y → method_signature_refinement CT x.msignature y.msignature
+direct {CT} {C} {D} {m} {x} {y} w dc dd edge (FOM_Super {parent = i} h e g s k) p =
+  let eq : i ≡ D = cc (rw h at edge) in
+  let same = find_method_with_name_deterministic (subst (λ j. FindMethodWithName CT j m x) eq k) p in
+  rw same msr_refl
+direct {CT} {C} {D} {m} {x} {y} w dc dd edge (FOM_Here {d = d} {om = om} h e g) p =
+  let hit = method_hit om m x g in
+  let wx = method_lookup_wf_class w dc h (subst (member x) e hit.0) in
+  let wy = method_lookup_in_wellformed_inherited w dd p in
+  let rx = wf_method_receiver_class CT C x wx in
+  let ry = wf_method_receiver_class CT wy.0 y wy.5 in
+  let b : bound CT C ≡ some d.signature.class_qualifier = rw h refl in
+  let ov = wx.1.1.1.1.1.1.1.0 d D y d.signature.class_qualifier h (rw h at edge) b (rw hit.1 p) in
+  msr_override {qc = d.signature.class_qualifier} (rw rx b)
+    (rw (rx, ry) (base_trans (base_extends dc dd edge) wy.2)) (stmt_typing_wf_env wx.1.1.1.0) ov
+
+pub method_signature_refines_subtype : {CT : class_table} {C D m : ℕ} {x y : method_def} →
+  wf_class_table CT → base_subtype CT C D → FindMethodWithName CT C m x → FindMethodWithName CT D m y →
+  method_signature_refinement CT x.msignature y.msignature
+method_signature_refines_subtype w (base_refl d) p k = rw (find_method_with_name_deterministic p k) msr_refl
+method_signature_refines_subtype w (base_extends dc dd edge) p k = direct w dc dd edge p k
+method_signature_refines_subtype w (base_trans a b) p k =
+  let mid = method_inheritance_exists w b k in
+  msr_trans (method_signature_refines_subtype w a p mid.1) (method_signature_refines_subtype w b mid.1 k)
+
+pub method_signature_refinement_scope_eq : {CT : class_table} {x y : method_sig} →
+  method_signature_refinement CT x y → x.mscope ≡ y.mscope
+method_signature_refinement_scope_eq msr_refl = refl
+method_signature_refinement_scope_eq (msr_override h b w p) = p.1.0
+method_signature_refinement_scope_eq (msr_trans a b) = cc (method_signature_refinement_scope_eq a, method_signature_refinement_scope_eq b)
+pub method_signature_refinement_params_length : {CT : class_table} {x y : method_sig} →
+  method_signature_refinement CT x y → length x.mparams ≡ length y.mparams
+method_signature_refinement_params_length msr_refl = refl
+method_signature_refinement_params_length (msr_override h b w p) = sym (Forall2_length p.1.1.1.0)
+method_signature_refinement_params_length (msr_trans a b) = cc (method_signature_refinement_params_length a, method_signature_refinement_params_length b)
+
+pub method_signature_refinement_receiver_base : {CT : class_table} {x y : method_sig} →
+  method_signature_refinement CT x y → x.mreceiver.sctype < length CT → base_subtype CT x.mreceiver.sctype y.mreceiver.sctype
+method_signature_refinement_receiver_base msr_refl h = base_refl h
+method_signature_refinement_receiver_base (msr_override h b w p) d = b
+method_signature_refinement_receiver_base (msr_trans a b) d =
+  let l = method_signature_refinement_receiver_base a d in
+  base_trans l (method_signature_refinement_receiver_base b (base_subtype_domain l).1)
+
+-- Weakening allows the identity step even at Lost, as msr_refl does.
+abbrev pub weak : q → q → Type 0
+weak x y = (x ≡ y) ⊎ ((x ≡ Bot) ⊎ (y ≡ RO))
+pub weaken : {x y : q} → q_subtype x y → weak x y
+weaken (q_refl h) = inl refl
+weaken q_rd = inr (inr refl)
+weaken q_bot = inr (inl refl)
+
+abbrev pub adapt : q_c → q → q
+adapt c u = vpa_mutability_qq_abstract_state (qc2q c) u
+abbrev pub compose : q_c → q_c → q_c
+compose c Mut_c = Mut_c
+compose c Imm_c = Imm_c
+compose c RDM_c = c
+identity : (u : q) → adapt RDM_c u ≡ u
+unfolding vpa_mutability_qq_abstract_state
+identity Mut = refl
+identity Imm = refl
+identity RDM = refl
+identity RO = refl
+identity Lost = refl
+identity Bot = refl
+composition : (a b : q_c) (u : q) → adapt (compose a b) u ≡ adapt a (adapt b u)
+unfolding vpa_mutability_qq_abstract_state
+composition Mut_c Mut_c Mut = refl
+composition Mut_c Mut_c Imm = refl
+composition Mut_c Mut_c RDM = refl
+composition Mut_c Mut_c RO = refl
+composition Mut_c Mut_c Lost = refl
+composition Mut_c Mut_c Bot = refl
+composition Mut_c Imm_c Mut = refl
+composition Mut_c Imm_c Imm = refl
+composition Mut_c Imm_c RDM = refl
+composition Mut_c Imm_c RO = refl
+composition Mut_c Imm_c Lost = refl
+composition Mut_c Imm_c Bot = refl
+composition Mut_c RDM_c Mut = refl
+composition Mut_c RDM_c Imm = refl
+composition Mut_c RDM_c RDM = refl
+composition Mut_c RDM_c RO = refl
+composition Mut_c RDM_c Lost = refl
+composition Mut_c RDM_c Bot = refl
+composition Imm_c Mut_c Mut = refl
+composition Imm_c Mut_c Imm = refl
+composition Imm_c Mut_c RDM = refl
+composition Imm_c Mut_c RO = refl
+composition Imm_c Mut_c Lost = refl
+composition Imm_c Mut_c Bot = refl
+composition Imm_c Imm_c Mut = refl
+composition Imm_c Imm_c Imm = refl
+composition Imm_c Imm_c RDM = refl
+composition Imm_c Imm_c RO = refl
+composition Imm_c Imm_c Lost = refl
+composition Imm_c Imm_c Bot = refl
+composition Imm_c RDM_c Mut = refl
+composition Imm_c RDM_c Imm = refl
+composition Imm_c RDM_c RDM = refl
+composition Imm_c RDM_c RO = refl
+composition Imm_c RDM_c Lost = refl
+composition Imm_c RDM_c Bot = refl
+composition RDM_c Mut_c Mut = refl
+composition RDM_c Mut_c Imm = refl
+composition RDM_c Mut_c RDM = refl
+composition RDM_c Mut_c RO = refl
+composition RDM_c Mut_c Lost = refl
+composition RDM_c Mut_c Bot = refl
+composition RDM_c Imm_c Mut = refl
+composition RDM_c Imm_c Imm = refl
+composition RDM_c Imm_c RDM = refl
+composition RDM_c Imm_c RO = refl
+composition RDM_c Imm_c Lost = refl
+composition RDM_c Imm_c Bot = refl
+composition RDM_c RDM_c Mut = refl
+composition RDM_c RDM_c Imm = refl
+composition RDM_c RDM_c RDM = refl
+composition RDM_c RDM_c RO = refl
+composition RDM_c RDM_c Lost = refl
+composition RDM_c RDM_c Bot = refl
+
+weak_trans : {x y z : q} → weak x y → weak y z → weak x z
+weak_trans (inl p) k = rw p k
+weak_trans (inr (inl p)) k = inr (inl p)
+weak_trans (inr (inr p)) (inl k) = inr (inr cc)
+weak_trans (inr (inr p)) (inr (inl k)) = absurd cc
+weak_trans (inr (inr p)) (inr (inr k)) = inr (inr k)
+weak_map : (c : q_c) {x y : q} → weak x y → weak (adapt c x) (adapt c y)
+unfolding vpa_mutability_qq_abstract_state
+weak_map c (inl p) = inl (ap (adapt c) p)
+weak_map Mut_c (inr (inl p)) = inr (inl (rw p refl))
+weak_map Imm_c (inr (inl p)) = inr (inl (rw p refl))
+weak_map RDM_c (inr (inl p)) = inr (inl (rw p refl))
+weak_map Mut_c (inr (inr p)) = inr (inr (rw p refl))
+weak_map Imm_c (inr (inr p)) = inr (inr (rw p refl))
+weak_map RDM_c (inr (inr p)) = inr (inr (rw p refl))
+
+abbrev pub Summary : q_c → method_sig → method_sig → Type 0
+Summary c x y = weak x.mret.sqtype (adapt c y.mret.sqtype) × weak (adapt c y.mreceiver.sqtype) x.mreceiver.sqtype ×
+  ((i : ℕ) (u v : qualified_type) → gget x.mparams i ≡ some u → gget y.mparams i ≡ some v → weak (adapt c v.sqtype) u.sqtype)
+
+pub summarize : {CT : class_table} {x y : method_sig} → method_signature_refinement CT x y → (c : q_c) × Summary c x y
+summarize {x = x} msr_refl =
+  (RDM_c, (inl (sym (identity x.mret.sqtype)), inl (identity x.mreceiver.sqtype), λ i u v p k. inl (cc (identity v.sqtype))))
+summarize {CT} (msr_override {qc = c} h b w p) =
+  (c, (weaken (qualified_type_subtype_q_subtype p.1.1.0), weaken p.1.1.1.1,
+    λ i u v l r. weaken (qualified_type_subtype_q_subtype
+      (Forall2_nth_error (λ a b1. qualified_type_subtype CT (vpa_mutability_override c a) b1) i v u p.1.1.1.0 r l))))
+summarize {x = x} {y = y} (msr_trans {middle = m} p k) =
+  let a = summarize p in
+  let b = summarize k in
+  (compose a.0 b.0, (rw (composition a.0 b.0 y.mret.sqtype) (weak_trans a.1.0 (weak_map a.0 b.1.0)),
+    rw (composition a.0 b.0 y.mreceiver.sqtype) (weak_trans (weak_map a.0 b.1.1) a.1.1),
+    λ i u v l r.
+      let z = gget_Some m.mparams i (rw (← method_signature_refinement_params_length p) (gget_dom x.mparams i u l)) in
+      rw (composition a.0 b.0 v.sqtype) (weak_trans (weak_map a.0 (b.1.2 i z.0 v z.1 r)) (a.1.2 i u z.0 l z.1))))
+
+abbrev pub is_mut_or_ro : q → Type 0
+is_mut_or_ro x = (x ≡ Mut) ⊎ (x ≡ RO)
+abbrev pub is_rdm_or_bot : q → Type 0
+is_rdm_or_bot x = (x ≡ RDM) ⊎ (x ≡ Bot)
+abbrev pub is_concrete_or_rdm_or_bot : q → Type 0
+is_concrete_or_rdm_or_bot x = (x ≡ Mut) ⊎ ((x ≡ Imm) ⊎ ((x ≡ RDM) ⊎ (x ≡ Bot)))
+abbrev pub is_mut_or_bot : q → Type 0
+is_mut_or_bot x = (x ≡ Mut) ⊎ (x ≡ Bot)
+abbrev pub is_imm_or_bot : q → Type 0
+is_imm_or_bot x = (x ≡ Imm) ⊎ (x ≡ Bot)
+
+down : (P : q → Type 0) → P Bot → (P RO → ⊥) → {u v : q} → weak u v → P v → P u
+down P b r (inl e) h = rw e h
+down P b r (inr (inl e)) h = rw e b
+down P b r (inr (inr e)) h = absurd (r (subst P e h))
+up : (P : q → Type 0) → P RO → (P Bot → ⊥) → {u v : q} → weak u v → P u → P v
+up P r b (inl e) h = subst P e h
+up P r b (inr (inl e)) h = absurd (b (subst P e h))
+up P r b (inr (inr e)) h = rw e r
+
+concrete_down : {u v : q} → weak u v → is_concrete_or_rdm_or_bot v → is_concrete_or_rdm_or_bot u
+concrete_down = down is_concrete_or_rdm_or_bot (inr (inr (inr refl))) bad
+  where
+    bad : is_concrete_or_rdm_or_bot RO → ⊥
+    bad (inl e) = absurd cc
+    bad (inr (inl e)) = absurd cc
+    bad (inr (inr (inl e))) = absurd cc
+    bad (inr (inr (inr e))) = absurd cc
+
+pub subtype_concrete_or_rdm_or_bot : {CT : class_table} {x y : qualified_type} →
+  qualified_type_subtype CT x y → is_concrete_or_rdm_or_bot y.sqtype → is_concrete_or_rdm_or_bot x.sqtype
+subtype_concrete_or_rdm_or_bot p = concrete_down (weaken (qualified_type_subtype_q_subtype p))
+pub subtype_mut_or_bot : {CT : class_table} {x y : qualified_type} →
+  qualified_type_subtype CT x y → y.sqtype ≡ Mut → is_mut_or_bot x.sqtype
+subtype_mut_or_bot p e = elim (weaken (qualified_type_subtype_q_subtype p)) [
+  inl k ↦ inl cc | inr t ↦ elim t [ inl b ↦ inr b | inr r ↦ absurd cc ] ]
+adapt_mut : (c : q_c) (u : q) → u ≡ Mut → is_mut_or_ro (adapt c u)
+unfolding vpa_mutability_qq_abstract_state
+adapt_mut Mut_c Mut e = inl refl
+adapt_mut Mut_c Imm e = absurd cc
+adapt_mut Mut_c RDM e = absurd cc
+adapt_mut Mut_c RO e = absurd cc
+adapt_mut Mut_c Lost e = absurd cc
+adapt_mut Mut_c Bot e = absurd cc
+adapt_mut Imm_c Mut e = inl refl
+adapt_mut Imm_c Imm e = absurd cc
+adapt_mut Imm_c RDM e = absurd cc
+adapt_mut Imm_c RO e = absurd cc
+adapt_mut Imm_c Lost e = absurd cc
+adapt_mut Imm_c Bot e = absurd cc
+adapt_mut RDM_c Mut e = inl refl
+adapt_mut RDM_c Imm e = absurd cc
+adapt_mut RDM_c RDM e = absurd cc
+adapt_mut RDM_c RO e = absurd cc
+adapt_mut RDM_c Lost e = absurd cc
+adapt_mut RDM_c Bot e = absurd cc
+adapt_ro : (c : q_c) (u : q) → u ≡ RO → (adapt c u) ≡ RO
+unfolding vpa_mutability_qq_abstract_state
+adapt_ro Mut_c Mut e = absurd cc
+adapt_ro Mut_c Imm e = absurd cc
+adapt_ro Mut_c RDM e = absurd cc
+adapt_ro Mut_c RO e = refl
+adapt_ro Mut_c Lost e = absurd cc
+adapt_ro Mut_c Bot e = absurd cc
+adapt_ro Imm_c Mut e = absurd cc
+adapt_ro Imm_c Imm e = absurd cc
+adapt_ro Imm_c RDM e = absurd cc
+adapt_ro Imm_c RO e = refl
+adapt_ro Imm_c Lost e = absurd cc
+adapt_ro Imm_c Bot e = absurd cc
+adapt_ro RDM_c Mut e = absurd cc
+adapt_ro RDM_c Imm e = absurd cc
+adapt_ro RDM_c RDM e = absurd cc
+adapt_ro RDM_c RO e = refl
+adapt_ro RDM_c Lost e = absurd cc
+adapt_ro RDM_c Bot e = absurd cc
+adapt_mutret : (c : q_c) (u : q) → u ≡ Mut → is_mut_or_bot (adapt c u)
+unfolding vpa_mutability_qq_abstract_state
+adapt_mutret Mut_c Mut e = inl refl
+adapt_mutret Mut_c Imm e = absurd cc
+adapt_mutret Mut_c RDM e = absurd cc
+adapt_mutret Mut_c RO e = absurd cc
+adapt_mutret Mut_c Lost e = absurd cc
+adapt_mutret Mut_c Bot e = absurd cc
+adapt_mutret Imm_c Mut e = inl refl
+adapt_mutret Imm_c Imm e = absurd cc
+adapt_mutret Imm_c RDM e = absurd cc
+adapt_mutret Imm_c RO e = absurd cc
+adapt_mutret Imm_c Lost e = absurd cc
+adapt_mutret Imm_c Bot e = absurd cc
+adapt_mutret RDM_c Mut e = inl refl
+adapt_mutret RDM_c Imm e = absurd cc
+adapt_mutret RDM_c RDM e = absurd cc
+adapt_mutret RDM_c RO e = absurd cc
+adapt_mutret RDM_c Lost e = absurd cc
+adapt_mutret RDM_c Bot e = absurd cc
+adapt_immret : (c : q_c) (u : q) → u ≡ Imm → is_imm_or_bot (adapt c u)
+unfolding vpa_mutability_qq_abstract_state
+adapt_immret Mut_c Mut e = absurd cc
+adapt_immret Mut_c Imm e = inl refl
+adapt_immret Mut_c RDM e = absurd cc
+adapt_immret Mut_c RO e = absurd cc
+adapt_immret Mut_c Lost e = absurd cc
+adapt_immret Mut_c Bot e = absurd cc
+adapt_immret Imm_c Mut e = absurd cc
+adapt_immret Imm_c Imm e = inl refl
+adapt_immret Imm_c RDM e = absurd cc
+adapt_immret Imm_c RO e = absurd cc
+adapt_immret Imm_c Lost e = absurd cc
+adapt_immret Imm_c Bot e = absurd cc
+adapt_immret RDM_c Mut e = absurd cc
+adapt_immret RDM_c Imm e = inl refl
+adapt_immret RDM_c RDM e = absurd cc
+adapt_immret RDM_c RO e = absurd cc
+adapt_immret RDM_c Lost e = absurd cc
+adapt_immret RDM_c Bot e = absurd cc
+adapt_botret : (c : q_c) (u : q) → u ≡ Bot → (adapt c u) ≡ Bot
+unfolding vpa_mutability_qq_abstract_state
+adapt_botret Mut_c Mut e = absurd cc
+adapt_botret Mut_c Imm e = absurd cc
+adapt_botret Mut_c RDM e = absurd cc
+adapt_botret Mut_c RO e = absurd cc
+adapt_botret Mut_c Lost e = absurd cc
+adapt_botret Mut_c Bot e = refl
+adapt_botret Imm_c Mut e = absurd cc
+adapt_botret Imm_c Imm e = absurd cc
+adapt_botret Imm_c RDM e = absurd cc
+adapt_botret Imm_c RO e = absurd cc
+adapt_botret Imm_c Lost e = absurd cc
+adapt_botret Imm_c Bot e = refl
+adapt_botret RDM_c Mut e = absurd cc
+adapt_botret RDM_c Imm e = absurd cc
+adapt_botret RDM_c RDM e = absurd cc
+adapt_botret RDM_c RO e = absurd cc
+adapt_botret RDM_c Lost e = absurd cc
+adapt_botret RDM_c Bot e = refl
+adapt_concrete : (c : q_c) (u : q) → is_concrete_or_rdm_or_bot u → is_concrete_or_rdm_or_bot (adapt c u)
+unfolding vpa_mutability_qq_abstract_state
+adapt_concrete Mut_c Mut e = inl refl
+adapt_concrete Mut_c Imm e = inr (inl refl)
+adapt_concrete Mut_c RDM e = inl refl
+adapt_concrete Mut_c RO e = elim e [ inl z ↦ absurd cc | inr e1 ↦ elim e1 [ inl z ↦ absurd cc | inr e11 ↦ elim e11 [ inl z ↦ absurd cc | inr e111 ↦ absurd cc ] ] ]
+adapt_concrete Mut_c Lost e = elim e [ inl z ↦ absurd cc | inr e1 ↦ elim e1 [ inl z ↦ absurd cc | inr e11 ↦ elim e11 [ inl z ↦ absurd cc | inr e111 ↦ absurd cc ] ] ]
+adapt_concrete Mut_c Bot e = inr (inr (inr (refl)))
+adapt_concrete Imm_c Mut e = inl refl
+adapt_concrete Imm_c Imm e = inr (inl refl)
+adapt_concrete Imm_c RDM e = inr (inl refl)
+adapt_concrete Imm_c RO e = elim e [ inl z ↦ absurd cc | inr e1 ↦ elim e1 [ inl z ↦ absurd cc | inr e11 ↦ elim e11 [ inl z ↦ absurd cc | inr e111 ↦ absurd cc ] ] ]
+adapt_concrete Imm_c Lost e = elim e [ inl z ↦ absurd cc | inr e1 ↦ elim e1 [ inl z ↦ absurd cc | inr e11 ↦ elim e11 [ inl z ↦ absurd cc | inr e111 ↦ absurd cc ] ] ]
+adapt_concrete Imm_c Bot e = inr (inr (inr (refl)))
+adapt_concrete RDM_c Mut e = inl refl
+adapt_concrete RDM_c Imm e = inr (inl refl)
+adapt_concrete RDM_c RDM e = inr (inr (inl refl))
+adapt_concrete RDM_c RO e = elim e [ inl z ↦ absurd cc | inr e1 ↦ elim e1 [ inl z ↦ absurd cc | inr e11 ↦ elim e11 [ inl z ↦ absurd cc | inr e111 ↦ absurd cc ] ] ]
+adapt_concrete RDM_c Lost e = elim e [ inl z ↦ absurd cc | inr e1 ↦ elim e1 [ inl z ↦ absurd cc | inr e11 ↦ elim e11 [ inl z ↦ absurd cc | inr e111 ↦ absurd cc ] ] ]
+adapt_concrete RDM_c Bot e = inr (inr (inr (refl)))
+adapt_rdm : (c : q_c) (u : q) → is_rdm_or_bot (adapt c u) → is_rdm_or_bot u
+unfolding vpa_mutability_qq_abstract_state
+adapt_rdm Mut_c Mut e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Mut_c Imm e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Mut_c RDM e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Mut_c RO e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Mut_c Lost e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Mut_c Bot e = inr (refl)
+adapt_rdm Imm_c Mut e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Imm_c Imm e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Imm_c RDM e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Imm_c RO e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Imm_c Lost e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm Imm_c Bot e = inr (refl)
+adapt_rdm RDM_c Mut e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm RDM_c Imm e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm RDM_c RDM e = inl refl
+adapt_rdm RDM_c RO e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm RDM_c Lost e = elim e [ inl z ↦ absurd cc | inr e1 ↦ absurd cc ]
+adapt_rdm RDM_c Bot e = inr (refl)
+adapt_bot : (c : q_c) (u : q) → (adapt c u) ≡ Bot → u ≡ Bot
+unfolding vpa_mutability_qq_abstract_state
+adapt_bot Mut_c Mut e = absurd cc
+adapt_bot Mut_c Imm e = absurd cc
+adapt_bot Mut_c RDM e = absurd cc
+adapt_bot Mut_c RO e = absurd cc
+adapt_bot Mut_c Lost e = absurd cc
+adapt_bot Mut_c Bot e = refl
+adapt_bot Imm_c Mut e = absurd cc
+adapt_bot Imm_c Imm e = absurd cc
+adapt_bot Imm_c RDM e = absurd cc
+adapt_bot Imm_c RO e = absurd cc
+adapt_bot Imm_c Lost e = absurd cc
+adapt_bot Imm_c Bot e = refl
+adapt_bot RDM_c Mut e = absurd cc
+adapt_bot RDM_c Imm e = absurd cc
+adapt_bot RDM_c RDM e = absurd cc
+adapt_bot RDM_c RO e = absurd cc
+adapt_bot RDM_c Lost e = absurd cc
+adapt_bot RDM_c Bot e = refl
+adapt_rdm_mut :  (u : q) → (adapt Mut_c u) ≡ RDM → u ≡ Bot
+unfolding vpa_mutability_qq_abstract_state
+adapt_rdm_mut  Mut e = absurd cc
+adapt_rdm_mut  Imm e = absurd cc
+adapt_rdm_mut  RDM e = absurd cc
+adapt_rdm_mut  RO e = absurd cc
+adapt_rdm_mut  Lost e = absurd cc
+adapt_rdm_mut  Bot e = absurd cc
+
+mut_up : {u v : q} → weak u v → is_mut_or_ro u → is_mut_or_ro v
+mut_up = up is_mut_or_ro (inr refl) (λ h. elim h [ inl e ↦ absurd cc | inr e ↦ absurd cc ])
+ro_up : {u v : q} → weak u v → u ≡ RO → v ≡ RO
+ro_up = up (λ t. t ≡ RO) refl (λ e. absurd cc)
+rdm_down : {u v : q} → weak u v → is_rdm_or_bot v → is_rdm_or_bot u
+rdm_down = down is_rdm_or_bot (inr refl) (λ h. elim h [ inl e ↦ absurd cc | inr e ↦ absurd cc ])
+bot_down : {u v : q} → weak u v → v ≡ Bot → u ≡ Bot
+bot_down = down (λ t. t ≡ Bot) refl (λ e. absurd cc)
+mut_down : {u v : q} → weak u v → is_mut_or_bot v → is_mut_or_bot u
+mut_down = down is_mut_or_bot (inr refl) (λ h. elim h [ inl e ↦ absurd cc | inr e ↦ absurd cc ])
+imm_down : {u v : q} → weak u v → is_imm_or_bot v → is_imm_or_bot u
+imm_down = down is_imm_or_bot (inr refl) (λ h. elim h [ inl e ↦ absurd cc | inr e ↦ absurd cc ])
+
+pub override_qualifier_rdm_or_bot_backwards : (c : q_c) (u v : q) → q_subtype (adapt c u) v → is_rdm_or_bot v → is_rdm_or_bot u
+override_qualifier_rdm_or_bot_backwards c u v p e = adapt_rdm c u (rdm_down (weaken p) e)
+pub override_parameter_rdm_or_bot_backwards : {CT : class_table} (c : q_c) (u v : qualified_type) →
+  qualified_type_subtype CT (vpa_mutability_override c u) v → is_rdm_or_bot v.sqtype → is_rdm_or_bot u.sqtype
+override_parameter_rdm_or_bot_backwards c u v p = override_qualifier_rdm_or_bot_backwards c u.sqtype v.sqtype (qualified_type_subtype_q_subtype p)
+pub override_parameter_bot_backwards : {CT : class_table} (c : q_c) (u v : qualified_type) →
+  qualified_type_subtype CT (vpa_mutability_override c u) v → v.sqtype ≡ Bot → u.sqtype ≡ Bot
+override_parameter_bot_backwards c u v p e = adapt_bot c u.sqtype (bot_down (weaken (qualified_type_subtype_q_subtype p)) e)
+pub override_return_concrete_or_rdm_or_bot : (c : q_c) (u v : q) → q_subtype u (adapt c v) →
+  is_concrete_or_rdm_or_bot v → is_concrete_or_rdm_or_bot u
+override_return_concrete_or_rdm_or_bot c u v p e = concrete_down (weaken p) (adapt_concrete c v e)
+pub override_return_bot : (c : q_c) (u : q) → q_subtype u (adapt c Bot) → u ≡ Bot
+override_return_bot c u p = bot_down (weaken p) (adapt_botret c Bot refl)
+pub override_return_mut_or_bot : (c : q_c) (u : q) → q_subtype u (adapt c Mut) → is_mut_or_bot u
+override_return_mut_or_bot c u p = mut_down (weaken p) (adapt_mutret c Mut refl)
+
+pub method_signature_refinement_ro_receiver : {CT : class_table} {x y : method_sig} →
+  method_signature_refinement CT x y → y.mreceiver.sqtype ≡ RO → x.mreceiver.sqtype ≡ RO
+method_signature_refinement_ro_receiver p e = let z = summarize p in ro_up z.1.1 (adapt_ro z.0 _ e)
+pub method_signature_refinement_mut_receiver : {CT : class_table} {x y : method_sig} →
+  method_signature_refinement CT x y → y.mreceiver.sqtype ≡ Mut → is_mut_or_ro x.mreceiver.sqtype
+method_signature_refinement_mut_receiver p e = let z = summarize p in mut_up z.1.1 (adapt_mut z.0 _ e)
+pub method_signature_refinement_receiver_rdm_or_bot : {CT : class_table} {x y : method_sig} →
+  method_signature_refinement CT x y → is_rdm_or_bot x.mreceiver.sqtype → is_rdm_or_bot y.mreceiver.sqtype
+method_signature_refinement_receiver_rdm_or_bot p e = let z = summarize p in adapt_rdm z.0 _ (rdm_down z.1.1 e)
+
+pub method_signature_refinement_parameter_rdm_or_bot : {CT : class_table} {x y : method_sig} (i : ℕ) (u v : qualified_type) →
+  method_signature_refinement CT x y → gget x.mparams i ≡ some u → gget y.mparams i ≡ some v →
+  is_rdm_or_bot u.sqtype → is_rdm_or_bot v.sqtype
+method_signature_refinement_parameter_rdm_or_bot i u v p l r e =
+  let z = summarize p in adapt_rdm z.0 v.sqtype (rdm_down (z.1.2 i u v l r) e)
+pub method_signature_refinement_parameter_bot_backwards : {CT : class_table} {x y : method_sig} (i : ℕ) (u v : qualified_type) →
+  method_signature_refinement CT x y → gget x.mparams i ≡ some u → gget y.mparams i ≡ some v →
+  u.sqtype ≡ Bot → v.sqtype ≡ Bot
+method_signature_refinement_parameter_bot_backwards i u v p l r e =
+  let z = summarize p in adapt_bot z.0 v.sqtype (bot_down (z.1.2 i u v l r) e)
+pub method_signature_refinement_return_concrete_or_rdm_or_bot : {CT : class_table} {x y : method_sig} → method_signature_refinement CT x y → is_concrete_or_rdm_or_bot y.mret.sqtype → is_concrete_or_rdm_or_bot x.mret.sqtype
+method_signature_refinement_return_concrete_or_rdm_or_bot {y = y} p e = let z = summarize p in concrete_down z.1.0 (adapt_concrete z.0 y.mret.sqtype e)
+pub method_signature_refinement_return_bot : {CT : class_table} {x y : method_sig} → method_signature_refinement CT x y → y.mret.sqtype ≡ Bot → x.mret.sqtype ≡ Bot
+method_signature_refinement_return_bot {y = y} p e = let z = summarize p in bot_down z.1.0 (adapt_botret z.0 y.mret.sqtype e)
+pub method_signature_refinement_return_mut_or_bot : {CT : class_table} {x y : method_sig} → method_signature_refinement CT x y → y.mret.sqtype ≡ Mut → is_mut_or_bot x.mret.sqtype
+method_signature_refinement_return_mut_or_bot {y = y} p e = let z = summarize p in mut_down z.1.0 (adapt_mutret z.0 y.mret.sqtype e)
+pub method_signature_refinement_return_imm_or_bot : {CT : class_table} {x y : method_sig} → method_signature_refinement CT x y → y.mret.sqtype ≡ Imm → is_imm_or_bot x.mret.sqtype
+method_signature_refinement_return_imm_or_bot {y = y} p e = let z = summarize p in imm_down z.1.0 (adapt_immret z.0 y.mret.sqtype e)
+
+-- An RDM return specialized to Mut or RDM identifies the effective bound.
+mut_bound : (c : q_c) → weak Mut (adapt c RDM) → c ≡ Mut_c
+unfolding vpa_mutability_qq_abstract_state
+mut_bound Mut_c p = refl
+mut_bound Imm_c p = grind_qf
+mut_bound RDM_c p = grind_qf
+rdm_bound : (c : q_c) → weak RDM (adapt c RDM) → c ≡ RDM_c
+unfolding vpa_mutability_qq_abstract_state
+rdm_bound Mut_c p = grind_qf
+rdm_bound Imm_c p = grind_qf
+rdm_bound RDM_c p = refl
+
+param_shape : (c : q_c) (u v : q) → weak Mut (adapt c RDM) → weak (adapt c v) u → u ≡ RDM → v ≡ Bot
+param_shape c u v p k e =
+  let eq = mut_bound c p in
+  let w : weak (adapt Mut_c v) RDM = subst (λ j. weak (adapt j v) RDM) eq (rw (← e) k) in
+  elim w [ inl r ↦ adapt_rdm_mut v r | inr t ↦ elim t [ inl b ↦ adapt_bot Mut_c v b | inr bad ↦ absurd cc ] ]
+
+pub override_rdm_return_to_mut_rdm_parameter_requires_parent_bot : {CT : class_table} (c : q_c) (x y u v : qualified_type) →
+  qualified_type_subtype CT x (vpa_mutability_override c y) → y.sqtype ≡ RDM → x.sqtype ≡ Mut →
+  qualified_type_subtype CT (vpa_mutability_override c v) u → u.sqtype ≡ RDM → v.sqtype ≡ Bot
+override_rdm_return_to_mut_rdm_parameter_requires_parent_bot c x y u v p ey ex k =
+  param_shape c u.sqtype v.sqtype (rw (← ex, ← ey) (weaken (qualified_type_subtype_q_subtype p))) (weaken (qualified_type_subtype_q_subtype k))
+
+pub method_signature_refinement_mut_return_rdm_parameter_parent_bot : {CT : class_table} {x y : method_sig} (i : ℕ) (u v : qualified_type) →
+  method_signature_refinement CT x y → y.mret.sqtype ≡ RDM → x.mret.sqtype ≡ Mut →
+  gget x.mparams i ≡ some u → gget y.mparams i ≡ some v → u.sqtype ≡ RDM → v.sqtype ≡ Bot
+method_signature_refinement_mut_return_rdm_parameter_parent_bot i u v p ey ex l r =
+  let z = summarize p in param_shape z.0 u.sqtype v.sqtype (rw (← ex, ← ey) z.1.0) (z.1.2 i u v l r)
+
+abbrev rdm_ro : q → Type 0
+rdm_ro x = (x ≡ RDM) ⊎ (x ≡ RO)
+rdm_up : {u v : q} → weak u v → rdm_ro u → rdm_ro v
+rdm_up = up rdm_ro (inr refl) (λ h. elim h [ inl e ↦ absurd cc | inr e ↦ absurd cc ])
+specialize_mut : (u : q) → rdm_ro u → is_mut_or_ro (adapt Mut_c u)
+unfolding vpa_mutability_qq_abstract_state
+specialize_mut u (inl e) = rw e (inl refl)
+specialize_mut u (inr e) = rw e (inr refl)
+
+pub method_signature_refinement_from_rdm_receiver_shape : {CT : class_table} {x y : method_sig} →
+  method_signature_refinement CT x y → y.mret.sqtype ≡ RDM → ((y.mreceiver.sqtype ≡ RDM) ⊎ (y.mreceiver.sqtype ≡ RO)) →
+  (x.mret.sqtype ≡ Mut → is_mut_or_ro x.mreceiver.sqtype) ×
+  (x.mret.sqtype ≡ RDM → ((x.mreceiver.sqtype ≡ RDM) ⊎ (x.mreceiver.sqtype ≡ RO)))
+method_signature_refinement_from_rdm_receiver_shape {y = y} p ey h =
+  let z = summarize p in
+  ((λ e. let eq = mut_bound z.0 (rw (← e, ← ey) z.1.0) in
+    mut_up z.1.1 (rw eq (specialize_mut y.mreceiver.sqtype h))),
+   (λ e. let eq = rdm_bound z.0 (subst (λ j. weak RDM (adapt z.0 j)) ey (subst (λ j. weak j (adapt z.0 y.mret.sqtype)) e z.1.0)) in
+    rdm_up z.1.1 (rw (eq, identity y.mreceiver.sqtype) h)))
+
+pub method_signature_refinement_mut_from_rdm_has_ro_receiver : {CT : class_table} {x y : method_sig} →
+  method_signature_refinement CT x y → signature_has_no_mutable_roots x → y.mret.sqtype ≡ RDM →
+  ((y.mreceiver.sqtype ≡ RDM) ⊎ (y.mreceiver.sqtype ≡ RO)) → x.mret.sqtype ≡ Mut → x.mreceiver.sqtype ≡ RO
+method_signature_refinement_mut_from_rdm_has_ro_receiver p w ey h e =
+  elim ((method_signature_refinement_from_rdm_receiver_shape p ey h).0 e) [
+    inl bad ↦ elim w.0 [ inl a ↦ a | inr b ↦ elim b [ inl c ↦ absurd cc | inr d ↦ elim d [ inl f ↦ absurd cc | inr g ↦ absurd cc ] ] ]
+    | inr r ↦ r ]

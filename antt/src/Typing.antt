@@ -1,0 +1,387 @@
+-- Static definitions of Typing.v; derivations represented by indexed types.
+from pico.Syntax use q, Mut, Imm, RDM, RO, Lost, q_f, Mut_f, Imm_f, RDM_f, RO_f, q_c, Mut_c, Imm_c, RDM_c, a, Assignable, var, method_name, class_name, class_def, class_table, field_def, qualified_type, Build_qualified_type, s_env, expr, ENull, EVar, EField, stmt, SSkip, SLocal, SVarAss, SFldWrite, SNew, SCall, SSeq, constructor_def, constructor_sig, method_def, method_sig, method_scope, AbstractState, ConcreteState, ReadonlyState, TransitiveState, readonly_state_method_scope
+from pico.Helpers use gget_dom, find_class_dom, bound, static_getType, static_getType_list, Forall, Forall2, Forall_cons, Forall_nil
+from pico.Subtyping use find_class, gget, parent_lookup, q_subtype, q_refl, base_subtype, base_refl, base_trans, base_extends, qualified_type_subtype, method_scope_subtype
+from pico.ViewpointAdaptation use vpa_mutability_bound, vpa_mutability_qq_abstract_state, vpa_mutability_stype_fld_abstract_state, vpa_mutability_stype_fld_readonly_state, vpa_mutability_tt_abstract_state, vpa_mutability_tt_readonly_state, vpa_assignability, vpa_assignability_cs_ts, vpa_mutability_constructor_fld
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌
+from std.Path use refl, subst, sym, ◌≡◌
+from std.Logic use ◌≢◌, ◌⊎◌
+from std.Option use Option, some, none, some_inj
+from std.List use List, [], ◌∷◌, ◌++◌, map
+from std.Bool use Bool, true, false, not
+from native.Bool use eqb
+from native.List use length
+
+pub data CollectFields (CT : class_table) : class_name → List field_def → Type 0 where
+  CF_NotFound : {C : class_name} → find_class CT C ≡ none → CollectFields CT C []
+  CF_Object : {C : class_name} {d : class_def} → find_class CT C ≡ some d →
+    d.signature.super ≡ none → CollectFields CT C []
+  CF_Inherit : {C parent : class_name} {d : class_def} {pf own : List field_def} →
+    find_class CT C ≡ some d → d.signature.super ≡ some parent →
+    CollectFields CT parent pf → own ≡ d.body.fields → CollectFields CT C (pf ++ own)
+
+pub data FieldLookup (CT : class_table) : class_name → var → field_def → Type 0 where
+  FL_Found : {C : class_name} {fs : List field_def} {f : var} {fd : field_def} →
+    CollectFields CT C fs → gget fs f ≡ some fd → FieldLookup CT C f fd
+
+abbrev pub sf_def_rel : class_table → class_name → var → field_def → Type 0
+sf_def_rel = FieldLookup
+abbrev pub sf_assignability_rel : class_table → class_name → var → a → Type 0
+sf_assignability_rel CT C f aa = (fd : field_def) × (FieldLookup CT C f fd × (fd.ftype.assignability ≡ aa))
+abbrev pub sf_mutability_rel : class_table → class_name → var → q_f → Type 0
+sf_mutability_rel CT C f qf = (fd : field_def) × (FieldLookup CT C f fd × (fd.ftype.mutability ≡ qf))
+
+abbrev pub constructor_def_lookup : class_table → class_name → Option constructor_def
+constructor_def_lookup CT C = elim (find_class CT C) [ none ↦ none | some d ↦ some d.body.constructor ]
+abbrev pub constructor_sig_lookup : class_table → class_name → Option constructor_sig
+constructor_sig_lookup CT C = elim (constructor_def_lookup CT C) [ none ↦ none | some d ↦ some d.csignature ]
+
+abbrev pub eq_method_name : method_name → method_name → Bool
+eq_method_name = eqb
+
+abbrev pub gget_method : List method_def → method_name → Option method_def
+gget_method [] m = none
+gget_method (d ∷ ds) m = elim (eq_method_name d.msignature.mname m) [ true ↦ some d | false ↦ gget_method ds m ]
+
+abbrev pub existsb : {A : Type 0} → (A → Bool) → List A → Bool
+existsb p [] = false
+existsb p (x ∷ xs) = elim (p x) [ true ↦ true | false ↦ existsb p xs ]
+
+abbrev pub filterb : {A : Type 0} → (A → Bool) → List A → List A
+filterb p [] = []
+filterb p (x ∷ xs) = elim (p x) [ true ↦ x ∷ filterb p xs | false ↦ filterb p xs ]
+
+abbrev pub override : List method_def → List method_def → List method_def
+override pm om = om ++ filterb (λ d. not (existsb (λ e. eq_method_name d.msignature.mname e.msignature.mname) om)) pm
+
+pub data CollectMethods (CT : class_table) : class_name → List method_def → Type 0 where
+  CM_NotFound : {C : class_name} → find_class CT C ≡ none → CollectMethods CT C []
+  CM_Object : {C : class_name} {d : class_def} → find_class CT C ≡ some d →
+    d.signature.super ≡ none → C < length CT → CollectMethods CT C d.body.methods
+  CM_Inherit : {C parent : class_name} {d : class_def} {pm om merged : List method_def} →
+    find_class CT C ≡ some d → d.signature.super ≡ some parent → C < length CT →
+    parent < length CT → parent < d.signature.cname → CollectMethods CT parent pm →
+    om ≡ d.body.methods → merged ≡ override pm om → CollectMethods CT C merged
+
+abbrev pub wf_stypeuse : class_table → q → class_name → Type 0
+wf_stypeuse CT qu c = elim (bound CT c) [ none ↦ ⊥ | some qb ↦ q_subtype (vpa_mutability_bound qu qb) qu × (c < length CT) ]
+
+abbrev pub qf2q : q_f → q
+qf2q Mut_f = Mut
+qf2q Imm_f = Imm
+qf2q RDM_f = RDM
+qf2q RO_f = RO
+
+abbrev pub wf_field : class_table → field_def → Type 0
+wf_field CT fd = wf_stypeuse CT (qf2q fd.ftype.mutability) fd.ftype.f_base_type
+
+abbrev pub wf_senv : class_table → s_env → Type 0
+wf_senv CT Γ = (zero < length Γ) × Forall (λ T. wf_stypeuse CT T.sqtype T.sctype) Γ
+
+pub data FindMethodWithName (CT : class_table) : class_name → method_name → method_def → Type 0 where
+  FOM_Here : {C : class_name} {d : class_def} {om : List method_def} {m : method_name} {md : method_def} →
+    find_class CT C ≡ some d → om ≡ d.body.methods → gget_method om m ≡ some md →
+    FindMethodWithName CT C m md
+  FOM_Super : {C parent : class_name} {d : class_def} {om : List method_def} {m : method_name} {md : method_def} →
+    find_class CT C ≡ some d → om ≡ d.body.methods → gget_method om m ≡ none →
+    d.signature.super ≡ some parent → FindMethodWithName CT parent m md → FindMethodWithName CT C m md
+
+pub data expr_has_type (CT : class_table) : s_env → method_scope → expr → qualified_type → Type 0 where
+  ET_Null : {Γ : s_env} {mt : method_scope} {qq : q} {C : class_name} →
+    wf_senv CT Γ → C < length CT → expr_has_type CT Γ mt ENull (Build_qualified_type qq C)
+  ET_Var : {Γ : s_env} {mt : method_scope} {x : var} {T : qualified_type} →
+    wf_senv CT Γ → static_getType Γ x ≡ some T → expr_has_type CT Γ mt (EVar x) T
+  ET_Field_abstract_state : {Γ : s_env} {mt : method_scope} {x f : var} {T : qualified_type} {fd : field_def} →
+    wf_senv CT Γ → static_getType Γ x ≡ some T → sf_def_rel CT T.sctype f fd →
+    ((mt ≡ AbstractState) ⊎ (mt ≡ ConcreteState)) →
+    expr_has_type CT Γ mt (EField x f) (Build_qualified_type (vpa_mutability_stype_fld_abstract_state T.sqtype fd.ftype.mutability) fd.ftype.f_base_type)
+  ET_Field_readonly_state : {Γ : s_env} {mt : method_scope} {x f : var} {T : qualified_type} {fd : field_def} →
+    wf_senv CT Γ → static_getType Γ x ≡ some T → sf_def_rel CT T.sctype f fd →
+    ((mt ≡ ReadonlyState) ⊎ (mt ≡ TransitiveState)) →
+    expr_has_type CT Γ mt (EField x f) (Build_qualified_type (vpa_mutability_stype_fld_readonly_state T.sqtype fd.ftype.mutability) fd.ftype.f_base_type)
+
+abbrev pub qc2q : q_c → q
+qc2q RDM_c = RDM
+qc2q Imm_c = Imm
+qc2q Mut_c = Mut
+
+abbrev pub vpa_mutability_constructor_param : q_c → qualified_type → qualified_type
+vpa_mutability_constructor_param qc T = Build_qualified_type (vpa_mutability_qq_abstract_state (qc2q qc) T.sqtype) T.sctype
+abbrev pub vpa_mutability_override : q_c → qualified_type → qualified_type
+vpa_mutability_override = vpa_mutability_constructor_param
+
+abbrev pub method_override_compatible : class_table → q_c → method_sig → method_sig → Type 0
+method_override_compatible CT qc child parent =
+  (child.mname ≡ parent.mname) ×
+  ((child.mscope ≡ parent.mscope) ×
+  (qualified_type_subtype CT child.mret (vpa_mutability_override qc parent.mret) ×
+  (Forall2 (λ p c. qualified_type_subtype CT (vpa_mutability_override qc p) c) parent.mparams child.mparams ×
+  q_subtype (vpa_mutability_override qc parent.mreceiver).sqtype child.mreceiver.sqtype)))
+
+pub data method_signature_refinement (CT : class_table) : method_sig → method_sig → Type 0 where
+  msr_refl : {ms : method_sig} → method_signature_refinement CT ms ms
+  msr_override : {qc : q_c} {child parent : method_sig} →
+    bound CT child.mreceiver.sctype ≡ some qc → base_subtype CT child.mreceiver.sctype parent.mreceiver.sctype →
+    wf_senv CT (child.mreceiver ∷ child.mparams) →
+    method_override_compatible CT qc child parent → method_signature_refinement CT child parent
+  msr_trans : {child middle parent : method_sig} → method_signature_refinement CT child middle →
+    method_signature_refinement CT middle parent → method_signature_refinement CT child parent
+
+abbrev pub is_nonmutable_qualifier : q → Type 0
+is_nonmutable_qualifier qq = (qq ≡ RO) ⊎ ((qq ≡ Lost) ⊎ ((qq ≡ RDM) ⊎ (qq ≡ Imm)))
+abbrev pub signature_has_no_mutable_roots : method_sig → Type 0
+signature_has_no_mutable_roots ms = is_nonmutable_qualifier ms.mreceiver.sqtype × Forall (λ T. is_nonmutable_qualifier T.sqtype) ms.mparams
+
+abbrev pub get_this_qualified_type : s_env → Option qualified_type
+get_this_qualified_type Γ = static_getType Γ zero
+
+pub data stmt_typing (CT : class_table) : s_env → method_scope → stmt → s_env → Type 0 where
+  ST_Skip : {Γ : s_env} {mt : method_scope} → wf_senv CT Γ → stmt_typing CT Γ mt SSkip Γ
+  ST_Local : {Γ Γ' : s_env} {mt : method_scope} {T : qualified_type} {x : var} →
+    wf_senv CT Γ → wf_stypeuse CT T.sqtype T.sctype → static_getType Γ x ≡ none →
+    Γ' ≡ Γ ++ (T ∷ []) → static_getType Γ' x ≡ some T → stmt_typing CT Γ mt (SLocal T x) Γ'
+  ST_VarAss : {Γ : s_env} {mt : method_scope} {x : var} {e : expr} {Te Tthis Tx : qualified_type} →
+    wf_senv CT Γ → expr_has_type CT Γ mt e Te → get_this_qualified_type Γ ≡ some Tthis →
+    x ≢ zero → static_getType Γ x ≡ some Tx → qualified_type_subtype CT Te Tx → stmt_typing CT Γ mt (SVarAss x e) Γ
+  ST_FldWrite_abstract_state : {Γ : s_env} {x f y : var} {Tx Ty Tthis : qualified_type} {fd : field_def} {aa : a} →
+    wf_senv CT Γ → static_getType Γ x ≡ some Tx → static_getType Γ y ≡ some Ty →
+    get_this_qualified_type Γ ≡ some Tthis → sf_def_rel CT Tx.sctype f fd → sf_assignability_rel CT Tx.sctype f aa →
+    qualified_type_subtype CT Ty (Build_qualified_type (vpa_mutability_stype_fld_abstract_state Tx.sqtype fd.ftype.mutability) fd.ftype.f_base_type) →
+    vpa_assignability Tx.sqtype aa ≡ Assignable → stmt_typing CT Γ AbstractState (SFldWrite x f y) Γ
+  ST_FldWrite_concrete_state : {Γ : s_env} {x f y : var} {Tx Ty Tthis : qualified_type} {fd : field_def} {aa : a} →
+    wf_senv CT Γ → static_getType Γ x ≡ some Tx → static_getType Γ y ≡ some Ty →
+    get_this_qualified_type Γ ≡ some Tthis → sf_def_rel CT Tx.sctype f fd → sf_assignability_rel CT Tx.sctype f aa →
+    qualified_type_subtype CT Ty (Build_qualified_type (vpa_mutability_stype_fld_abstract_state Tx.sqtype fd.ftype.mutability) fd.ftype.f_base_type) →
+    vpa_assignability_cs_ts Tx.sqtype aa ≡ Assignable → stmt_typing CT Γ ConcreteState (SFldWrite x f y) Γ
+  ST_FldWrite_readonly_state : {Γ : s_env} {x f y : var} {Tx Ty Tthis : qualified_type} {fd : field_def} {aa : a} →
+    wf_senv CT Γ → static_getType Γ x ≡ some Tx → static_getType Γ y ≡ some Ty →
+    get_this_qualified_type Γ ≡ some Tthis → sf_def_rel CT Tx.sctype f fd → sf_assignability_rel CT Tx.sctype f aa →
+    qualified_type_subtype CT Ty (Build_qualified_type (vpa_mutability_stype_fld_readonly_state Tx.sqtype fd.ftype.mutability) fd.ftype.f_base_type) →
+    vpa_assignability Tx.sqtype aa ≡ Assignable → stmt_typing CT Γ ReadonlyState (SFldWrite x f y) Γ
+  ST_FldWrite_transitive_state : {Γ : s_env} {x f y : var} {Tx Ty Tthis : qualified_type} {fd : field_def} {aa : a} →
+    wf_senv CT Γ → static_getType Γ x ≡ some Tx → static_getType Γ y ≡ some Ty →
+    get_this_qualified_type Γ ≡ some Tthis → sf_def_rel CT Tx.sctype f fd → sf_assignability_rel CT Tx.sctype f aa →
+    qualified_type_subtype CT Ty (Build_qualified_type (vpa_mutability_stype_fld_readonly_state Tx.sqtype fd.ftype.mutability) fd.ftype.f_base_type) →
+    vpa_assignability_cs_ts Tx.sqtype aa ≡ Assignable → stmt_typing CT Γ TransitiveState (SFldWrite x f y) Γ
+  S_New : {Γ : s_env} {mt : method_scope} {x : var} {Tx Tthis : qualified_type} {qc : q_c} {C : class_name} {args : List var} {ats : List qualified_type} {cs : constructor_sig} →
+    wf_senv CT Γ → static_getType Γ x ≡ some Tx → static_getType_list Γ args ≡ some ats →
+    get_this_qualified_type Γ ≡ some Tthis → constructor_sig_lookup CT C ≡ some cs →
+    x ≢ zero → vpa_mutability_bound (qc2q qc) cs.cqualifier ≡ qc2q qc →
+    Forall2 (qualified_type_subtype CT) ats (map (vpa_mutability_constructor_param qc) cs.cparams) →
+    qualified_type_subtype CT (Build_qualified_type (qc2q qc) C) Tx → stmt_typing CT Γ mt (SNew x qc C args) Γ
+  ST_Call : {Γ : s_env} {mt : method_scope} {x m y : var} {args : List var} {ats : List qualified_type} {Tthis Tx Ty : qualified_type} {md : method_def} →
+    wf_senv CT Γ → static_getType Γ x ≡ some Tx → static_getType Γ y ≡ some Ty →
+    static_getType_list Γ args ≡ some ats → get_this_qualified_type Γ ≡ some Tthis →
+    FindMethodWithName CT Ty.sctype m md → x ≢ zero →
+    qualified_type_subtype CT (vpa_mutability_tt_abstract_state Ty md.msignature.mret) Tx →
+    (qualified_type_subtype CT Ty (vpa_mutability_tt_abstract_state Ty md.msignature.mreceiver) ⊎
+      ((Ty.sqtype ≡ RO) × ((md.msignature.mreceiver.sqtype ≡ RDM) × base_subtype CT Ty.sctype md.msignature.mreceiver.sctype))) →
+    Forall2 (λ arg T. qualified_type_subtype CT arg (vpa_mutability_tt_abstract_state Ty T)) ats md.msignature.mparams →
+    ((mt ≡ AbstractState) ⊎ ((mt ≡ ConcreteState) × method_scope_subtype md.msignature.mscope ConcreteState)) →
+    stmt_typing CT Γ mt (SCall x m y args) Γ
+  ST_Call_readonly_state : {Γ : s_env} {mt : method_scope} {x m y : var} {args : List var} {ats : List qualified_type} {Tthis Tx Ty : qualified_type} {md : method_def} →
+    wf_senv CT Γ → static_getType Γ x ≡ some Tx → static_getType Γ y ≡ some Ty →
+    static_getType_list Γ args ≡ some ats → get_this_qualified_type Γ ≡ some Tthis →
+    FindMethodWithName CT Ty.sctype m md → x ≢ zero →
+    md.msignature.mscope ≢ AbstractState → md.msignature.mscope ≢ ConcreteState →
+    qualified_type_subtype CT (vpa_mutability_tt_readonly_state Ty md.msignature.mret) Tx →
+    (qualified_type_subtype CT Ty (vpa_mutability_tt_readonly_state Ty md.msignature.mreceiver) ⊎
+      ((Ty.sqtype ≡ RO) × ((md.msignature.mreceiver.sqtype ≡ RDM) × base_subtype CT Ty.sctype md.msignature.mreceiver.sctype))) →
+    Forall2 (λ arg T. qualified_type_subtype CT arg (vpa_mutability_tt_readonly_state Ty T)) ats md.msignature.mparams →
+    mt ≢ AbstractState → mt ≢ ConcreteState → method_scope_subtype md.msignature.mscope mt →
+    stmt_typing CT Γ mt (SCall x m y args) Γ
+  ST_Seq : {Γ Γ' Γ'' : s_env} {mt : method_scope} {s1 s2 : stmt} →
+    wf_senv CT Γ → stmt_typing CT Γ mt s1 Γ' → stmt_typing CT Γ' mt s2 Γ'' → stmt_typing CT Γ mt (SSeq s1 s2) Γ''
+
+-- All statement rules explicitly require the initial environment well-formed.
+pub stmt_typing_wf_env : {CT : class_table} {Γ Γ' : s_env} {mt : method_scope} {s : stmt} →
+  stmt_typing CT Γ mt s Γ' → wf_senv CT Γ
+stmt_typing_wf_env (ST_Skip h) = h
+stmt_typing_wf_env (ST_Local h _ _ _ _) = h
+stmt_typing_wf_env (ST_VarAss h _ _ _ _ _) = h
+stmt_typing_wf_env (ST_FldWrite_abstract_state h _ _ _ _ _ _ _) = h
+stmt_typing_wf_env (ST_FldWrite_concrete_state h _ _ _ _ _ _ _) = h
+stmt_typing_wf_env (ST_FldWrite_readonly_state h _ _ _ _ _ _ _) = h
+stmt_typing_wf_env (ST_FldWrite_transitive_state h _ _ _ _ _ _ _) = h
+stmt_typing_wf_env (S_New h _ _ _ _ _ _ _ _) = h
+stmt_typing_wf_env (ST_Call h _ _ _ _ _ _ _ _ _ _) = h
+stmt_typing_wf_env (ST_Call_readonly_state h _ _ _ _ _ _ _ _ _ _ _ _ _ _) = h
+stmt_typing_wf_env (ST_Seq h _ _) = h
+
+abbrev pub wf_constructor_object : class_table → class_name → constructor_def → Type 0
+wf_constructor_object CT C ctor =
+  (parent_lookup CT C ≡ none) × ((constructor_def_lookup CT C ≡ some ctor) ×
+  ((some ctor.csignature.cqualifier ≡ bound CT C) × ((ctor.csignature.cparams ≡ []) × CollectFields CT C [])))
+
+abbrev pub wf_constructor : class_table → class_name → constructor_sig → Type 0
+wf_constructor CT C ctor =
+  (bound CT C ≡ some ctor.cqualifier) ×
+  (Forall (λ T. wf_stypeuse CT T.sqtype T.sctype) ctor.cparams ×
+  ((fs : List field_def) ×
+  (CollectFields CT C fs × ((length ctor.cparams ≡ length fs) ×
+  Forall2 (λ T fd. qualified_type_subtype CT (vpa_mutability_constructor_param ctor.cqualifier T)
+    (Build_qualified_type (vpa_mutability_constructor_fld ctor.cqualifier fd.ftype.mutability) fd.ftype.f_base_type)) ctor.cparams fs))))
+
+abbrev pub wf_method : class_table → class_name → method_def → Type 0
+wf_method CT C md =
+  wf_stypeuse CT md.msignature.mret.sqtype md.msignature.mret.sctype ×
+  ((Γ' : s_env) × ((ret : qualified_type) ×
+  (stmt_typing CT (md.msignature.mreceiver ∷ md.msignature.mparams) md.msignature.mscope md.mbody.mbody_stmt Γ' ×
+  ((md.mbody.mreturn < length Γ') ×
+  ((gget Γ' md.mbody.mreturn ≡ some ret) ×
+  (qualified_type_subtype CT ret md.msignature.mret ×
+  (((d : class_def) (parent : class_name) (pd : method_def) (qc : q_c) →
+    find_class CT C ≡ some d → d.signature.super ≡ some parent → bound CT C ≡ some qc →
+    FindMethodWithName CT parent md.msignature.mname pd → method_override_compatible CT qc md.msignature pd.msignature) ×
+  ((md.msignature.mreceiver.sctype ≡ C) ×
+  (readonly_state_method_scope md.msignature.mscope → signature_has_no_mutable_roots md.msignature)))))))))
+
+abbrev pub not_in : ℕ → List ℕ → Type 0
+not_in n [] = Unit
+not_in n (m ∷ ms) = (n ≢ m) × not_in n ms
+
+pub data NoDup : List ℕ → Type 0 where
+  ND_nil : NoDup []
+  ND_cons : {n : ℕ} {ns : List ℕ} → not_in n ns → NoDup ns → NoDup (n ∷ ns)
+
+abbrev pub inherited_fields_wf : class_table → class_def → class_name → Type 0
+inherited_fields_wf CT d parent = elim (bound CT parent) [
+  none ↦ CollectFields CT d.signature.cname []
+  | some qb ↦ (fs : List field_def) × (CollectFields CT d.signature.cname fs ×
+      (((d.signature.class_qualifier ≡ qb) ⊎ (qb ≡ RDM_c)) × Forall (wf_field CT) fs)) ]
+
+pub data wf_class (CT : class_table) : class_def → Type 0 where
+  WFObjectDef : {d : class_def} {C : class_name} →
+    d.signature.super ≡ none → d.signature.class_qualifier ≡ RDM_c →
+    d.body.fields ≡ [] → d.body.methods ≡ [] → d.signature.cname ≡ C →
+    wf_constructor_object CT C d.body.constructor → Forall (wf_field CT) d.body.fields →
+    NoDup (map (λ md. md.msignature.mname) d.body.methods) → wf_class CT d
+  WFOtherDef : {d : class_def} {parent C : class_name} →
+    d.signature.super ≡ some parent → d.signature.cname ≡ C → parent < C →
+    ((wf_constructor CT d.signature.cname d.body.constructor.csignature ×
+    (Forall (wf_method CT d.signature.cname) d.body.methods ×
+    NoDup (map (λ md. md.msignature.mname) d.body.methods))) ×
+    inherited_fields_wf CT d parent) → wf_class CT d
+
+abbrev pub wf_class_table : class_table → Type 0
+wf_class_table CT =
+  Forall (wf_class CT) CT ×
+  (((d : class_def) × ((find_class CT zero ≡ some d) × (d.signature.super ≡ none))) ×
+  (((i : class_name) (d : class_def) → zero < i → find_class CT i ≡ some d → d.signature.super ≢ none) ×
+  ((i : class_name) (d : class_def) → find_class CT i ≡ some d → d.signature.cname ≡ i)))
+
+-- Lookup lemmas.
+pub collect_fields_deterministic_rel : {CT : class_table} {C : class_name} {fs gs : List field_def} →
+  CollectFields CT C fs → CollectFields CT C gs → fs ≡ gs
+collect_fields_deterministic_rel (CF_NotFound h) (CF_NotFound k) = refl
+collect_fields_deterministic_rel (CF_NotFound h) (CF_Object k s) = refl
+collect_fields_deterministic_rel (CF_NotFound h) (CF_Inherit k s p o) = absurd cc
+collect_fields_deterministic_rel (CF_Object h s) (CF_NotFound k) = refl
+collect_fields_deterministic_rel (CF_Object h s) (CF_Object k t) = refl
+collect_fields_deterministic_rel (CF_Object h s) (CF_Inherit k t p o) = absurd cc
+collect_fields_deterministic_rel (CF_Inherit h s p o) (CF_NotFound k) = absurd cc
+collect_fields_deterministic_rel (CF_Inherit h s p o) (CF_Object k t) = absurd cc
+collect_fields_deterministic_rel (CF_Inherit {parent = pC} h s p o) (CF_Inherit {parent = qC} k t r u) =
+  let same : pC ≡ qC = cc in
+  let pr = collect_fields_deterministic_rel p (subst (λ C. CollectFields _ C _) (sym same) r) in
+  cc pr
+
+pub field_lookup_deterministic_rel : {CT : class_table} {C : class_name} {f : var} {fd gd : field_def} →
+  FieldLookup CT C f fd → FieldLookup CT C f gd → fd ≡ gd
+field_lookup_deterministic_rel (FL_Found p h) (FL_Found q k) = cc (collect_fields_deterministic_rel p q)
+
+gget_append_left : {A : Type 0} (l r : List A) (i : ℕ) → i < length l → gget (l ++ r) i ≡ gget l i
+gget_append_left [] r i h = absurd omega
+gget_append_left (x ∷ xs) r zero h = refl
+gget_append_left (x ∷ xs) r (suc i) h = gget_append_left xs r i omega
+
+pub field_inheritance_preserves_type : {CT : class_table} {C parent : class_name} {d : class_def} {f : var} {fd : field_def} →
+  find_class CT C ≡ some d → d.signature.super ≡ some parent → FieldLookup CT parent f fd → FieldLookup CT C f fd
+field_inheritance_preserves_type h s (FL_Found {fs = fs} {f = f} {fd = fd} p k) =
+  FL_Found (CF_Inherit h s p refl) (rw (gget_append_left fs _ f (gget_dom fs f fd k)) k)
+
+pub sf_assignability_deterministic_rel : {CT : class_table} {C : class_name} {f : var} {a1 a2 : a} →
+  sf_assignability_rel CT C f a1 → sf_assignability_rel CT C f a2 → a1 ≡ a2
+sf_assignability_deterministic_rel h k = cc (field_lookup_deterministic_rel h.1.0 k.1.0)
+
+pub wf_method_receiver_class : (CT : class_table) (C : class_name) (md : method_def) →
+  wf_method CT C md → md.msignature.mreceiver.sctype ≡ C
+wf_method_receiver_class CT C md h = h.1.1.1.1.1.1.1.1.0
+
+pub wf_method_readonly_roots : (CT : class_table) (C : class_name) (md : method_def) →
+  wf_method CT C md → readonly_state_method_scope md.msignature.mscope → signature_has_no_mutable_roots md.msignature
+wf_method_readonly_roots CT C md h s = h.1.1.1.1.1.1.1.1.1 s
+
+pub find_class_cname_consistent : (CT : class_table) (i : class_name) (d : class_def) →
+  wf_class_table CT → find_class CT i ≡ some d → d.signature.cname ≡ i
+find_class_cname_consistent CT i d h p = h.1.1.1 i d p
+
+constructor_def_lookup_dom_case : (CT : class_table) (C : class_name) (ctor : constructor_def) (o : Option class_def) →
+  find_class CT C ≡ o →
+  (elim o [ none ↦ none | some d ↦ some d.body.constructor ]) ≡ some ctor → C < length CT
+constructor_def_lookup_dom_case CT C ctor none eq h = absurd cc
+constructor_def_lookup_dom_case CT C ctor (some d) eq h = find_class_dom CT C d eq
+
+pub constructor_def_lookup_dom : (CT : class_table) (C : class_name) (ctor : constructor_def) →
+  constructor_def_lookup CT C ≡ some ctor → C < length CT
+constructor_def_lookup_dom CT C ctor h = constructor_def_lookup_dom_case CT C ctor (find_class CT C) refl h
+
+constructor_sig_lookup_implies_def_case : (CT : class_table) (C : class_name) (cs : constructor_sig) (o : Option constructor_def) →
+  constructor_def_lookup CT C ≡ o →
+  (elim o [ none ↦ none | some d ↦ some d.csignature ]) ≡ some cs →
+  (cd : constructor_def) × ((constructor_def_lookup CT C ≡ some cd) × (cd.csignature ≡ cs))
+constructor_sig_lookup_implies_def_case CT C cs none p h = absurd cc
+constructor_sig_lookup_implies_def_case CT C cs (some cd) p h = (cd, (p, some_inj.0 h))
+
+pub constructor_sig_lookup_implies_def : (CT : class_table) (C : class_name) (cs : constructor_sig) →
+  constructor_sig_lookup CT C ≡ some cs →
+  (cd : constructor_def) × ((constructor_def_lookup CT C ≡ some cd) × (cd.csignature ≡ cs))
+constructor_sig_lookup_implies_def CT C cs h = constructor_sig_lookup_implies_def_case CT C cs (constructor_def_lookup CT C) refl h
+
+pub constructor_sig_lookup_dom : (CT : class_table) (C : class_name) (cs : constructor_sig) →
+  constructor_sig_lookup CT C ≡ some cs → C < length CT
+constructor_sig_lookup_dom CT C cs h =
+  let w = constructor_sig_lookup_implies_def CT C cs h in constructor_def_lookup_dom CT C w.0 w.1.0
+
+-- A minimal, nonvacuous concrete typing derivation.
+abbrev pub object_class : class_def
+object_class = record {
+  signature = record { class_qualifier = RDM_c; cname = zero; super = none };
+  body = record { fields = []; constructor = record { csignature = record { cqualifier = RDM_c; cparams = [] } }; methods = [] }
+}
+
+abbrev pub object_env : s_env
+object_env = Build_qualified_type Mut zero ∷ []
+
+pub skip_example : stmt_typing (object_class ∷ []) object_env AbstractState SSkip object_env
+unfolding vpa_mutability_bound
+skip_example = ST_Skip (omega, Forall_cons (q_refl (λ e. absurd cc), omega) Forall_nil)
+
+field_inheritance_extends_case : {CT : class_table} {C D : class_name} {f : var} {fd : field_def} →
+  (o : Option class_def) → find_class CT C ≡ o →
+  (elim o [ none ↦ none | some d ↦ d.signature.super ]) ≡ some D →
+  FieldLookup CT D f fd → FieldLookup CT C f fd
+field_inheritance_extends_case none h p l = absurd cc
+field_inheritance_extends_case (some d) h p l = field_inheritance_preserves_type h p l
+
+pub field_inheritance_subtyping : {CT : class_table} {C D : class_name} {f : var} {fd : field_def} →
+  base_subtype CT C D → FieldLookup CT D f fd → FieldLookup CT C f fd
+field_inheritance_subtyping (base_refl h) l = l
+field_inheritance_subtyping (base_trans p q) l = field_inheritance_subtyping p (field_inheritance_subtyping q l)
+field_inheritance_subtyping {CT} {C} (base_extends h k p) l = field_inheritance_extends_case (find_class CT C) refl p l
+
+pub sf_def_subtyping : {CT : class_table} {C D : class_name} {f : var} {fd : field_def} →
+  base_subtype CT C D → sf_def_rel CT D f fd → sf_def_rel CT C f fd
+sf_def_subtyping = field_inheritance_subtyping
+
+pub sf_assignability_subtyping : {CT : class_table} {C D : class_name} {f : var} {aa : a} →
+  base_subtype CT C D → sf_assignability_rel CT D f aa → sf_assignability_rel CT C f aa
+sf_assignability_subtyping p w = (w.0, (field_inheritance_subtyping p w.1.0, w.1.1))
+
+pub find_method_with_name_deterministic : {CT : class_table} {C : class_name} {m : method_name} {d e : method_def} →
+  FindMethodWithName CT C m d → FindMethodWithName CT C m e → d ≡ e
+find_method_with_name_deterministic (FOM_Here a1 b c) (FOM_Here d e f) = cc
+find_method_with_name_deterministic (FOM_Here a1 b c) (FOM_Super d e f g h) = absurd cc
+find_method_with_name_deterministic (FOM_Super d e f g h) (FOM_Here a1 b c) = absurd cc
+find_method_with_name_deterministic (FOM_Super {parent = i} d e f g h) (FOM_Super {parent = j} k l m1 n o) =
+  let eq : j ≡ i = cc in find_method_with_name_deterministic h (subst (λ x. FindMethodWithName _ x _ _) eq o)

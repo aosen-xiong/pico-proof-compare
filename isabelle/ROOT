@@ -1,0 +1,2 @@
+session Pico = HOL +
+  theories Qualifiers

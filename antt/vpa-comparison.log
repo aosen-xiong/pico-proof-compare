@@ -1,0 +1,12 @@
+vpa_mutability_qq_abstract_state 36
+vpa_mutability_stype_fld_abstract_state 24
+vpa_mutability_qq_readonly_state 36
+vpa_mutability_stype_fld_readonly_state 24
+vpa_assignability 18
+vpa_assignability_cs_ts 18
+vpa_mutability_bound 18
+vpa_mutability_constructor_fld 12
+vpa_mutability_rec_fld 8
+vpa_mutability_runtime 12
+vpa_mutability_object_creation 6
+Total matching rows: 212

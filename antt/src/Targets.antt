@@ -1,0 +1,62 @@
+from pico.Syntax use class_table, method_def, qualified_type, s_env, r_env, heap, Loc, Iot, Obj, SCall, method_scope, readonly_state_method_scope
+from pico.Typing use wf_class_table, stmt_typing, FindMethodWithName, method_signature_refinement, ST_Call, ST_Call_readonly_state, signature_has_no_mutable_roots, wf_method_readonly_roots
+from pico.Helpers use static_getType, runtime_getVal, runtime_getObj
+from pico.Subtyping use base_subtype, base_subtype_domain, readonly_state_submethod
+from pico.Bigstep use wf_r_config, r_basetype, r_type, typed_at, corr
+from pico.Safety use extract_receiver_from_wf_config
+from pico.Dispatch use method_lookup_in_wellformed_inherited, method_signature_refines_subtype, method_signature_refinement_scope_eq
+from std.List use List, ◌∷◌
+from std.Option use Option, some, none
+from native.List use length
+from Prim.Native.Nat use ◌<◌
+from std.Path use ◌≡◌, refl, subst
+from std.Logic use inl, inr
+
+pub method_body_well_typed_by_find : {CT : class_table} {C m : Loc} {d : method_def} →
+  wf_class_table CT → C < length CT → FindMethodWithName CT C m d →
+  (out : s_env) × stmt_typing CT (d.msignature.mreceiver ∷ d.msignature.mparams) d.msignature.mscope d.mbody.mbody_stmt out
+method_body_well_typed_by_find w dom p =
+  let z = (method_lookup_in_wellformed_inherited w dom p).5 in (z.1.0, z.1.1.1.0)
+
+pub base_object : (h : heap) (i c : Loc) → r_basetype h i ≡ some c →
+  (o : Obj) × (runtime_getObj h i ≡ some o) × (o.rt_type.rctype ≡ c)
+base_object h i c k = step (runtime_getObj h i) refl k
+  where
+    step : (z : Option Obj) → runtime_getObj h i ≡ z →
+      (elim z [ none ↦ none | some o ↦ some o.rt_type.rctype ]) ≡ some c →
+      (o : Obj) × (runtime_getObj h i ≡ some o) × (o.rt_type.rctype ≡ c)
+    step none p e = absurd cc
+    step (some o) p e = (o, p, cc)
+
+pub runtime_value_base_subtype : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {y i c : Loc} {T : qualified_type} →
+  wf_r_config CT Γ r h → static_getType Γ y ≡ some T → runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c →
+  base_subtype CT c T.sctype
+runtime_value_base_subtype {CT} {Γ} {r} {h} {y} {i} {c} {T} w s v b =
+  let z = extract_receiver_from_wf_config w in
+  let o = base_object h i c b in
+  let rt : r_type h i ≡ some o.0.rt_type = rw o.1 refl in
+  let p = subst (typed_at CT T z.1) rt (corr z.2 z.4 w s v) in
+  subst (λ j. base_subtype CT j T.sctype) o.2 p.0
+
+pub runtime_call_signature_refines : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {y i c m : Loc} {T : qualified_type} {d e : method_def} →
+  wf_r_config CT Γ r h → static_getType Γ y ≡ some T → runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c →
+  FindMethodWithName CT c m d → FindMethodWithName CT T.sctype m e → method_signature_refinement CT d.msignature e.msignature
+runtime_call_signature_refines w s v b p k = method_signature_refines_subtype w.0 (runtime_value_base_subtype w s v b) p k
+
+pub runtime_call_scope_eq : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {y i c m : Loc} {T : qualified_type} {d e : method_def} →
+  wf_r_config CT Γ r h → static_getType Γ y ≡ some T → runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c →
+  FindMethodWithName CT c m d → FindMethodWithName CT T.sctype m e → d.msignature.mscope ≡ e.msignature.mscope
+runtime_call_scope_eq w s v b p k = method_signature_refinement_scope_eq (runtime_call_signature_refines w s v b p k)
+
+pub typed_safe_call_runtime_no_mutable_roots : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {x m y i c : Loc} {zs : List Loc} {d : method_def} → wf_r_config CT Γ r h → stmt_typing CT Γ mt (SCall x m y zs) Δ →
+  readonly_state_method_scope mt → runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c →
+  FindMethodWithName CT c m d → signature_has_no_mutable_roots d.msignature
+typed_safe_call_runtime_no_mutable_roots w (ST_Call a b s g t k n u v p scope) safe rx base look =
+  elim scope [ inl e ↦ elim safe [ inl z ↦ absurd cc | inr z ↦ absurd cc ]
+    | inr pair ↦ elim safe [ inl z ↦ absurd (cc pair.0) | inr z ↦ absurd (cc pair.0) ] ]
+typed_safe_call_runtime_no_mutable_roots {CT} {d = d} w (ST_Call_readonly_state a b s g t k n l j u v p h1 h2 sub) safe rx base look =
+  let dom = (base_subtype_domain (runtime_value_base_subtype w s rx base)).0 in
+  let decl = method_lookup_in_wellformed_inherited w.0 dom look in
+  let eq = runtime_call_scope_eq w s rx base look k in
+  wf_method_readonly_roots CT decl.0 d decl.5 (rw eq (readonly_state_submethod safe sub))

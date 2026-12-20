@@ -1,0 +1,165 @@
+-- Port of pico-rocq/Syntax.v, commit 5a085ce10194284053ba4051672b9d0f9117600d.
+from Prim.Native.Nat use ℕ
+from std.List use List
+from std.Option use Option
+from std.Path use ◌≡◌
+from std.Logic use ◌⊎◌
+
+abbrev pub var : Type 0
+var = ℕ
+abbrev pub method_name : Type 0
+method_name = ℕ
+abbrev pub class_name : Type 0
+class_name = ℕ
+
+pub data q : Type 0 where
+  Mut : q
+  Imm : q
+  RDM : q
+  RO : q
+  Lost : q
+  Bot : q
+
+pub data q_f : Type 0 where
+  Mut_f : q_f
+  Imm_f : q_f
+  RDM_f : q_f
+  RO_f : q_f
+
+pub data q_c : Type 0 where
+  Mut_c : q_c
+  Imm_c : q_c
+  RDM_c : q_c
+
+pub data a : Type 0 where
+  Assignable : a
+  Final : a
+  RDA : a
+
+pub record qualified_type : Type 0 where
+  pub sqtype : q
+  pub sctype : class_name
+
+abbrev pub Build_qualified_type : q → class_name → qualified_type
+Build_qualified_type q1 C = record { sqtype = q1; sctype = C }
+
+abbrev pub s_env : Type 0
+s_env = List qualified_type
+
+pub data expr : Type 0 where
+  ENull : expr
+  EVar : var → expr
+  EField : var → var → expr
+
+pub data stmt : Type 0 where
+  SSkip : stmt
+  SLocal : qualified_type → var → stmt
+  SVarAss : var → expr → stmt
+  SFldWrite : var → var → var → stmt
+  SNew : var → q_c → class_name → List var → stmt
+  SCall : var → var → method_name → List var → stmt
+  SSeq : stmt → stmt → stmt
+
+pub record field_type : Type 0 where
+  pub assignability : a
+  pub mutability : q_f
+  pub f_base_type : class_name
+
+pub record field_def : Type 0 where
+  pub ftype : field_type
+  pub fname : var
+
+pub record constructor_body : Type 0 where
+  pub assignments : List (var × var)
+
+pub record constructor_sig : Type 0 where
+  pub cqualifier : q_c
+  pub cparams : List qualified_type
+
+pub record constructor_def : Type 0 where
+  pub csignature : constructor_sig
+
+pub record method_body : Type 0 where
+  pub mbody_stmt : stmt
+  pub mreturn : var
+
+pub data method_scope : Type 0 where
+  AbstractState : method_scope
+  ConcreteState : method_scope
+  ReadonlyState : method_scope
+  TransitiveState : method_scope
+
+abbrev pub readonly_state_method_scope : method_scope → Type 0
+readonly_state_method_scope mt = (mt ≡ ReadonlyState) ⊎ (mt ≡ TransitiveState)
+
+abbrev pub strict_assignability_method_scope : method_scope → Type 0
+strict_assignability_method_scope mt = (mt ≡ ConcreteState) ⊎ (mt ≡ TransitiveState)
+
+pub record method_sig : Type 0 where
+  pub mscope : method_scope
+  pub mret : qualified_type
+  pub mname : method_name
+  pub mreceiver : qualified_type
+  pub mparams : List qualified_type
+
+pub record method_def : Type 0 where
+  pub msignature : method_sig
+  pub mbody : method_body
+
+pub record class_body : Type 0 where
+  pub fields : List field_def
+  pub constructor : constructor_def
+  pub methods : List method_def
+
+pub record class_sig : Type 0 where
+  pub class_qualifier : q_c
+  pub cname : class_name
+  pub super : Option class_name
+
+pub record class_def : Type 0 where
+  pub signature : class_sig
+  pub body : class_body
+
+pub record program_def : Type 0 where
+  pub classes : List class_def
+  pub main_statement : stmt
+
+abbrev pub class_table : Type 0
+class_table = List class_def
+
+pub data q_r : Type 0 where
+  Mut_r : q_r
+  Imm_r : q_r
+
+pub record runtime_type : Type 0 where
+  pub rqtype : q_r
+  pub rctype : class_name
+
+abbrev pub Loc : Type 0
+Loc = ℕ
+
+pub data value : Type 0 where
+  Null_a : value
+  Iot : Loc → value
+
+abbrev pub var_mapping : Type 0
+var_mapping = List value
+
+pub record r_env : Type 0 where
+  pub vars : var_mapping
+
+abbrev pub set_vars : r_env → var_mapping → r_env
+set_vars env vs = record { vars = vs }
+
+abbrev pub fields_mapping : Type 0
+fields_mapping = List value
+
+pub record Obj : Type 0 where
+  pub rt_type : runtime_type
+  pub fields_map : fields_mapping
+
+abbrev pub set_fields_map : Obj → fields_mapping → Obj
+set_fields_map o fs = record { rt_type = o.rt_type; fields_map = fs }
+
+abbrev pub heap : Type 0
+heap = List Obj

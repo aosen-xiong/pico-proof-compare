@@ -1,0 +1,288 @@
+-- Port of pico-rocq/ViewpointAdaptation.v.
+from pico.Syntax use q, Mut, Imm, RDM, RO, Lost, Bot, q_f, Mut_f, Imm_f, RDM_f, RO_f, q_c, Mut_c, Imm_c, RDM_c, q_r, Mut_r, Imm_r, a, Assignable, Final, RDA, qualified_type, Build_qualified_type, class_name
+from std.Path use refl, ◌≡◌
+
+unfoldable pub vpa_mutability_qq_abstract_state : q → q → q
+vpa_mutability_qq_abstract_state Mut Mut = Mut
+vpa_mutability_qq_abstract_state Mut Imm = Imm
+vpa_mutability_qq_abstract_state Mut RDM = Mut
+vpa_mutability_qq_abstract_state Mut RO = RO
+vpa_mutability_qq_abstract_state Mut Lost = Lost
+vpa_mutability_qq_abstract_state Mut Bot = Bot
+vpa_mutability_qq_abstract_state Imm Mut = Mut
+vpa_mutability_qq_abstract_state Imm Imm = Imm
+vpa_mutability_qq_abstract_state Imm RDM = Imm
+vpa_mutability_qq_abstract_state Imm RO = RO
+vpa_mutability_qq_abstract_state Imm Lost = Lost
+vpa_mutability_qq_abstract_state Imm Bot = Bot
+vpa_mutability_qq_abstract_state RDM Mut = Mut
+vpa_mutability_qq_abstract_state RDM Imm = Imm
+vpa_mutability_qq_abstract_state RDM RDM = RDM
+vpa_mutability_qq_abstract_state RDM RO = RO
+vpa_mutability_qq_abstract_state RDM Lost = Lost
+vpa_mutability_qq_abstract_state RDM Bot = Bot
+vpa_mutability_qq_abstract_state RO Mut = Mut
+vpa_mutability_qq_abstract_state RO Imm = Imm
+vpa_mutability_qq_abstract_state RO RDM = Lost
+vpa_mutability_qq_abstract_state RO RO = RO
+vpa_mutability_qq_abstract_state RO Lost = Lost
+vpa_mutability_qq_abstract_state RO Bot = Bot
+vpa_mutability_qq_abstract_state Lost Mut = Mut
+vpa_mutability_qq_abstract_state Lost Imm = Imm
+vpa_mutability_qq_abstract_state Lost RDM = Lost
+vpa_mutability_qq_abstract_state Lost RO = RO
+vpa_mutability_qq_abstract_state Lost Lost = Lost
+vpa_mutability_qq_abstract_state Lost Bot = Bot
+vpa_mutability_qq_abstract_state Bot Mut = Mut
+vpa_mutability_qq_abstract_state Bot Imm = Imm
+vpa_mutability_qq_abstract_state Bot RDM = Bot
+vpa_mutability_qq_abstract_state Bot RO = RO
+vpa_mutability_qq_abstract_state Bot Lost = Lost
+vpa_mutability_qq_abstract_state Bot Bot = Bot
+
+unfoldable pub vpa_mutability_qq_readonly_state : q → q → q
+vpa_mutability_qq_readonly_state Mut Mut = Mut
+vpa_mutability_qq_readonly_state Mut Imm = Imm
+vpa_mutability_qq_readonly_state Mut RDM = Mut
+vpa_mutability_qq_readonly_state Mut RO = RO
+vpa_mutability_qq_readonly_state Mut Lost = Lost
+vpa_mutability_qq_readonly_state Mut Bot = Bot
+vpa_mutability_qq_readonly_state Imm Mut = Lost
+vpa_mutability_qq_readonly_state Imm Imm = Imm
+vpa_mutability_qq_readonly_state Imm RDM = Imm
+vpa_mutability_qq_readonly_state Imm RO = RO
+vpa_mutability_qq_readonly_state Imm Lost = Lost
+vpa_mutability_qq_readonly_state Imm Bot = Bot
+vpa_mutability_qq_readonly_state RDM Mut = Lost
+vpa_mutability_qq_readonly_state RDM Imm = Imm
+vpa_mutability_qq_readonly_state RDM RDM = RDM
+vpa_mutability_qq_readonly_state RDM RO = RO
+vpa_mutability_qq_readonly_state RDM Lost = Lost
+vpa_mutability_qq_readonly_state RDM Bot = Bot
+vpa_mutability_qq_readonly_state RO Mut = Lost
+vpa_mutability_qq_readonly_state RO Imm = Imm
+vpa_mutability_qq_readonly_state RO RDM = Lost
+vpa_mutability_qq_readonly_state RO RO = RO
+vpa_mutability_qq_readonly_state RO Lost = Lost
+vpa_mutability_qq_readonly_state RO Bot = Bot
+vpa_mutability_qq_readonly_state Lost Mut = Lost
+vpa_mutability_qq_readonly_state Lost Imm = Imm
+vpa_mutability_qq_readonly_state Lost RDM = Lost
+vpa_mutability_qq_readonly_state Lost RO = RO
+vpa_mutability_qq_readonly_state Lost Lost = Lost
+vpa_mutability_qq_readonly_state Lost Bot = Bot
+vpa_mutability_qq_readonly_state Bot Mut = Lost
+vpa_mutability_qq_readonly_state Bot Imm = Imm
+vpa_mutability_qq_readonly_state Bot RDM = Bot
+vpa_mutability_qq_readonly_state Bot RO = RO
+vpa_mutability_qq_readonly_state Bot Lost = Lost
+vpa_mutability_qq_readonly_state Bot Bot = Bot
+
+unfoldable pub vpa_mutability_tt_abstract_state : qualified_type → qualified_type → qualified_type
+vpa_mutability_tt_abstract_state t1 t2 = Build_qualified_type (vpa_mutability_qq_abstract_state t1.sqtype t2.sqtype) t2.sctype
+
+unfoldable pub vpa_mutability_tt_readonly_state : qualified_type → qualified_type → qualified_type
+vpa_mutability_tt_readonly_state t1 t2 = Build_qualified_type (vpa_mutability_qq_readonly_state t1.sqtype t2.sqtype) t2.sctype
+
+unfoldable pub vpa_mutability_stype_fld_abstract_state : q → q_f → q
+vpa_mutability_stype_fld_abstract_state Mut Mut_f = Mut
+vpa_mutability_stype_fld_abstract_state Mut Imm_f = Imm
+vpa_mutability_stype_fld_abstract_state Mut RDM_f = Mut
+vpa_mutability_stype_fld_abstract_state Mut RO_f = RO
+vpa_mutability_stype_fld_abstract_state Imm Mut_f = Mut
+vpa_mutability_stype_fld_abstract_state Imm Imm_f = Imm
+vpa_mutability_stype_fld_abstract_state Imm RDM_f = Imm
+vpa_mutability_stype_fld_abstract_state Imm RO_f = RO
+vpa_mutability_stype_fld_abstract_state RDM Mut_f = Mut
+vpa_mutability_stype_fld_abstract_state RDM Imm_f = Imm
+vpa_mutability_stype_fld_abstract_state RDM RDM_f = RDM
+vpa_mutability_stype_fld_abstract_state RDM RO_f = RO
+vpa_mutability_stype_fld_abstract_state RO Mut_f = Mut
+vpa_mutability_stype_fld_abstract_state RO Imm_f = Imm
+vpa_mutability_stype_fld_abstract_state RO RDM_f = Lost
+vpa_mutability_stype_fld_abstract_state RO RO_f = RO
+vpa_mutability_stype_fld_abstract_state Lost Mut_f = Mut
+vpa_mutability_stype_fld_abstract_state Lost Imm_f = Imm
+vpa_mutability_stype_fld_abstract_state Lost RDM_f = Lost
+vpa_mutability_stype_fld_abstract_state Lost RO_f = RO
+vpa_mutability_stype_fld_abstract_state Bot Mut_f = Mut
+vpa_mutability_stype_fld_abstract_state Bot Imm_f = Imm
+vpa_mutability_stype_fld_abstract_state Bot RDM_f = Bot
+vpa_mutability_stype_fld_abstract_state Bot RO_f = RO
+
+unfoldable pub vpa_mutability_stype_fld_readonly_state : q → q_f → q
+vpa_mutability_stype_fld_readonly_state Mut Mut_f = Mut
+vpa_mutability_stype_fld_readonly_state Mut Imm_f = Imm
+vpa_mutability_stype_fld_readonly_state Mut RDM_f = Mut
+vpa_mutability_stype_fld_readonly_state Mut RO_f = RO
+vpa_mutability_stype_fld_readonly_state Imm Mut_f = Lost
+vpa_mutability_stype_fld_readonly_state Imm Imm_f = Imm
+vpa_mutability_stype_fld_readonly_state Imm RDM_f = Imm
+vpa_mutability_stype_fld_readonly_state Imm RO_f = RO
+vpa_mutability_stype_fld_readonly_state RDM Mut_f = Lost
+vpa_mutability_stype_fld_readonly_state RDM Imm_f = Imm
+vpa_mutability_stype_fld_readonly_state RDM RDM_f = RDM
+vpa_mutability_stype_fld_readonly_state RDM RO_f = RO
+vpa_mutability_stype_fld_readonly_state RO Mut_f = Lost
+vpa_mutability_stype_fld_readonly_state RO Imm_f = Imm
+vpa_mutability_stype_fld_readonly_state RO RDM_f = Lost
+vpa_mutability_stype_fld_readonly_state RO RO_f = RO
+vpa_mutability_stype_fld_readonly_state Lost Mut_f = Lost
+vpa_mutability_stype_fld_readonly_state Lost Imm_f = Imm
+vpa_mutability_stype_fld_readonly_state Lost RDM_f = Lost
+vpa_mutability_stype_fld_readonly_state Lost RO_f = RO
+vpa_mutability_stype_fld_readonly_state Bot Mut_f = Lost
+vpa_mutability_stype_fld_readonly_state Bot Imm_f = Imm
+vpa_mutability_stype_fld_readonly_state Bot RDM_f = Bot
+vpa_mutability_stype_fld_readonly_state Bot RO_f = RO
+
+unfoldable pub vpa_assignability : q → a → a
+vpa_assignability Mut Assignable = Assignable
+vpa_assignability Mut Final = Final
+vpa_assignability Mut RDA = Assignable
+vpa_assignability Imm Assignable = Assignable
+vpa_assignability Imm Final = Final
+vpa_assignability Imm RDA = Final
+vpa_assignability RDM Assignable = Assignable
+vpa_assignability RDM Final = Final
+vpa_assignability RDM RDA = Final
+vpa_assignability RO Assignable = Assignable
+vpa_assignability RO Final = Final
+vpa_assignability RO RDA = Final
+vpa_assignability Lost Assignable = Assignable
+vpa_assignability Lost Final = Final
+vpa_assignability Lost RDA = Final
+vpa_assignability Bot Assignable = Assignable
+vpa_assignability Bot Final = Final
+vpa_assignability Bot RDA = Final
+
+unfoldable pub vpa_assignability_cs_ts : q → a → a
+vpa_assignability_cs_ts Mut Assignable = Assignable
+vpa_assignability_cs_ts Mut Final = Final
+vpa_assignability_cs_ts Mut RDA = Assignable
+vpa_assignability_cs_ts Imm Assignable = Final
+vpa_assignability_cs_ts Imm Final = Final
+vpa_assignability_cs_ts Imm RDA = Final
+vpa_assignability_cs_ts RDM Assignable = Final
+vpa_assignability_cs_ts RDM Final = Final
+vpa_assignability_cs_ts RDM RDA = Final
+vpa_assignability_cs_ts RO Assignable = Final
+vpa_assignability_cs_ts RO Final = Final
+vpa_assignability_cs_ts RO RDA = Final
+vpa_assignability_cs_ts Lost Assignable = Final
+vpa_assignability_cs_ts Lost Final = Final
+vpa_assignability_cs_ts Lost RDA = Final
+vpa_assignability_cs_ts Bot Assignable = Final
+vpa_assignability_cs_ts Bot Final = Final
+vpa_assignability_cs_ts Bot RDA = Final
+
+unfoldable pub vpa_mutability_bound : q → q_c → q
+vpa_mutability_bound Mut Mut_c = Mut
+vpa_mutability_bound Mut Imm_c = Imm
+vpa_mutability_bound Mut RDM_c = Mut
+vpa_mutability_bound Imm Mut_c = Mut
+vpa_mutability_bound Imm Imm_c = Imm
+vpa_mutability_bound Imm RDM_c = Imm
+vpa_mutability_bound RDM Mut_c = Mut
+vpa_mutability_bound RDM Imm_c = Imm
+vpa_mutability_bound RDM RDM_c = RDM
+vpa_mutability_bound RO Mut_c = Mut
+vpa_mutability_bound RO Imm_c = Imm
+vpa_mutability_bound RO RDM_c = Lost
+vpa_mutability_bound Lost Mut_c = Mut
+vpa_mutability_bound Lost Imm_c = Imm
+vpa_mutability_bound Lost RDM_c = Lost
+vpa_mutability_bound Bot Mut_c = Mut
+vpa_mutability_bound Bot Imm_c = Imm
+vpa_mutability_bound Bot RDM_c = Bot
+
+unfoldable pub vpa_mutability_constructor_fld : q_c → q_f → q
+vpa_mutability_constructor_fld Mut_c Mut_f = Mut
+vpa_mutability_constructor_fld Mut_c Imm_f = Imm
+vpa_mutability_constructor_fld Mut_c RDM_f = Mut
+vpa_mutability_constructor_fld Mut_c RO_f = RO
+vpa_mutability_constructor_fld Imm_c Mut_f = Mut
+vpa_mutability_constructor_fld Imm_c Imm_f = Imm
+vpa_mutability_constructor_fld Imm_c RDM_f = Imm
+vpa_mutability_constructor_fld Imm_c RO_f = RO
+vpa_mutability_constructor_fld RDM_c Mut_f = Mut
+vpa_mutability_constructor_fld RDM_c Imm_f = Imm
+vpa_mutability_constructor_fld RDM_c RDM_f = RDM
+vpa_mutability_constructor_fld RDM_c RO_f = RO
+
+unfoldable pub vpa_mutability_rec_fld : q_r → q_f → q
+vpa_mutability_rec_fld Mut_r Mut_f = Mut
+vpa_mutability_rec_fld Mut_r Imm_f = Imm
+vpa_mutability_rec_fld Mut_r RDM_f = Mut
+vpa_mutability_rec_fld Mut_r RO_f = RO
+vpa_mutability_rec_fld Imm_r Mut_f = Mut
+vpa_mutability_rec_fld Imm_r Imm_f = Imm
+vpa_mutability_rec_fld Imm_r RDM_f = Imm
+vpa_mutability_rec_fld Imm_r RO_f = RO
+
+unfoldable pub vpa_mutability_runtime : q_r → q → q
+vpa_mutability_runtime Mut_r Mut = Mut
+vpa_mutability_runtime Mut_r Imm = Imm
+vpa_mutability_runtime Mut_r RDM = Mut
+vpa_mutability_runtime Mut_r RO = RO
+vpa_mutability_runtime Mut_r Lost = Lost
+vpa_mutability_runtime Mut_r Bot = Bot
+vpa_mutability_runtime Imm_r Mut = Mut
+vpa_mutability_runtime Imm_r Imm = Imm
+vpa_mutability_runtime Imm_r RDM = Imm
+vpa_mutability_runtime Imm_r RO = RO
+vpa_mutability_runtime Imm_r Lost = Lost
+vpa_mutability_runtime Imm_r Bot = Bot
+
+unfoldable pub vpa_mutability_object_creation : q_r → q_c → q_r
+vpa_mutability_object_creation Mut_r Mut_c = Mut_r
+vpa_mutability_object_creation Mut_r Imm_c = Imm_r
+vpa_mutability_object_creation Mut_r RDM_c = Mut_r
+vpa_mutability_object_creation Imm_r Mut_c = Mut_r
+vpa_mutability_object_creation Imm_r Imm_c = Imm_r
+vpa_mutability_object_creation Imm_r RDM_c = Imm_r
+
+pub vpa_mutability_readonly_state_mut_mut : vpa_mutability_qq_readonly_state Mut Mut ≡ Mut
+unfolding vpa_mutability_qq_readonly_state
+vpa_mutability_readonly_state_mut_mut = refl
+
+pub vpa_mutability_type_readonly_state_mut_mut : (C : class_name) → vpa_mutability_tt_readonly_state (Build_qualified_type Mut C) (Build_qualified_type Mut C) ≡ Build_qualified_type Mut C
+unfolding vpa_mutability_tt_readonly_state vpa_mutability_qq_readonly_state
+vpa_mutability_type_readonly_state_mut_mut = λ C. refl
+
+pub vpa_mutability_field_readonly_state_mut_mut : vpa_mutability_stype_fld_readonly_state Mut Mut_f ≡ Mut
+unfolding vpa_mutability_stype_fld_readonly_state
+vpa_mutability_field_readonly_state_mut_mut = refl
+
+pub vpa_mutability_field_readonly_state_ro_mut_is_lost : vpa_mutability_stype_fld_readonly_state RO Mut_f ≡ Lost
+unfolding vpa_mutability_stype_fld_readonly_state
+vpa_mutability_field_readonly_state_ro_mut_is_lost = refl
+
+pub vpa_mutability_field_readonly_state_ro_rdm_is_lost : vpa_mutability_stype_fld_readonly_state RO RDM_f ≡ Lost
+unfolding vpa_mutability_stype_fld_readonly_state
+vpa_mutability_field_readonly_state_ro_rdm_is_lost = refl
+
+pub vpa_mutability_field_readonly_state_rdm_rdm : vpa_mutability_stype_fld_readonly_state RDM RDM_f ≡ RDM
+unfolding vpa_mutability_stype_fld_readonly_state
+vpa_mutability_field_readonly_state_rdm_rdm = refl
+
+pub concrete_assignable_implies_assignable : (q1 : q) (a1 : a) → vpa_assignability_cs_ts q1 a1 ≡ Assignable → vpa_assignability q1 a1 ≡ Assignable
+unfolding vpa_assignability_cs_ts vpa_assignability
+concrete_assignable_implies_assignable Mut Assignable h = refl
+concrete_assignable_implies_assignable Mut Final h = absurd cc
+concrete_assignable_implies_assignable Mut RDA h = refl
+concrete_assignable_implies_assignable Imm Assignable h = refl
+concrete_assignable_implies_assignable Imm Final h = absurd cc
+concrete_assignable_implies_assignable Imm RDA h = absurd cc
+concrete_assignable_implies_assignable RDM Assignable h = refl
+concrete_assignable_implies_assignable RDM Final h = absurd cc
+concrete_assignable_implies_assignable RDM RDA h = absurd cc
+concrete_assignable_implies_assignable RO Assignable h = refl
+concrete_assignable_implies_assignable RO Final h = absurd cc
+concrete_assignable_implies_assignable RO RDA h = absurd cc
+concrete_assignable_implies_assignable Lost Assignable h = refl
+concrete_assignable_implies_assignable Lost Final h = absurd cc
+concrete_assignable_implies_assignable Lost RDA h = absurd cc
+concrete_assignable_implies_assignable Bot Assignable h = refl
+concrete_assignable_implies_assignable Bot Final h = absurd cc
+concrete_assignable_implies_assignable Bot RDA h = absurd cc

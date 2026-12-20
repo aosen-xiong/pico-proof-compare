@@ -1,0 +1,19 @@
+src/Syntax.antt: 39 declaration(s) admitted, 0 rejected, 0 with holes
+src/Subtyping.antt: 14 declaration(s) admitted, 0 rejected, 0 with holes
+src/Helpers.antt: 50 declaration(s) admitted, 0 rejected, 0 with holes
+src/ViewpointAdaptation.antt: 20 declaration(s) admitted, 0 rejected, 0 with holes
+src/Typing.antt: 58 declaration(s) admitted, 0 rejected, 0 with holes
+src/Bigstep.antt: 71 declaration(s) admitted, 0 rejected, 0 with holes
+src/Dispatch.antt: 82 declaration(s) admitted, 0 rejected, 0 with holes
+src/Lib.antt: 0 declaration(s) admitted, 0 rejected, 0 with holes
+src/Safety.antt: 7 declaration(s) admitted, 0 rejected, 0 with holes
+src/Targets.antt: 6 declaration(s) admitted, 0 rejected, 0 with holes
+antt-project.json: library `pico`: 10 module(s), 347 declaration(s) admitted, 0 not, with 49 module(s) of its dependencies (49 elaborated); native code enabled (nat: "native-extensions" in the project file): it answered in the checks of 723 kernel item(s) of this library or of what it reaches
+antt-project.json: 1 library checked together: 10 module(s), 347 declaration(s) admitted, 0 not, in 3.77 s
+kernel: new
+"/tmp/tmp.UTBzEnHM2M": 59 modules checked; not checked: 0 files with statements alone, 0 second files with the same items; not read: 1 other file, the folder "/tmp/tmp.UTBzEnHM2M/records"
+kernel: proved
+"/tmp/tmp.UTBzEnHM2M": 59 modules checked; not checked: 0 files with statements alone, 0 second files with the same items; not read: 1 other file, the folder "/tmp/tmp.UTBzEnHM2M/records"
+checked: 6440 items
+native extensions enabled: nat; items that took an answer from native code: 1011
+passed

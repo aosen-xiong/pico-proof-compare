@@ -1,0 +1,84 @@
+from std.List use List, ◌∷◌
+from pico.Syntax use stmt, SCall, method_def, value, class_table, s_env, r_env, heap, Loc, q_r, q, Mut, Imm, RDM, RO, Lost, Bot, Mut_r, Imm_r, a, Assignable, Final, RDA, qualified_type, Obj, Iot, method_scope, SFldWrite
+from pico.Helpers use runtime_lookup_list, gget_Some, static_getType, runtime_getVal, runtime_getObj
+from pico.Typing use ST_Seq, FindMethodWithName, sf_assignability_subtyping, sf_assignability_deterministic_rel, sf_assignability_rel, stmt_typing, ST_FldWrite_abstract_state, ST_FldWrite_concrete_state, ST_FldWrite_readonly_state, ST_FldWrite_transitive_state
+from pico.Bigstep use OK, frame, r_basetype, SBS_Call_MUTATIONEXP_Body, SBS_Seq_MUTATIONEXP_first, SBS_Seq_MUTATIONEXP_second, wf_r_config, get_this_var_mapping, r_muttype, qualifier_typable_context, runtime_vpa_assignability, r_type, typed_at, corr, eval_stmt, MUTATIONEXP, SBS_FldWrite_MUTATIONEXP
+from pico.ViewpointAdaptation use vpa_assignability, concrete_assignable_implies_assignable, vpa_mutability_runtime
+from std.Path use ◌≡◌, refl, subst
+from std.Option use some
+from native.List use length
+from Prim.Native.Nat use ◌<◌
+
+pub extract_receiver_from_wf_config : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} →
+  wf_r_config CT Γ r h → (i : Loc) × (ctx : q_r) × (get_this_var_mapping r.vars ≡ some i) × (i < length h) × (r_muttype h i ≡ some ctx)
+extract_receiver_from_wf_config {CT} {Γ} {r} {h} w =
+  let z = w.2.1 in
+  let o = gget_Some h z.0 z.2 in
+  (z.0, o.0.rt_type.rqtype, z.1, z.2, rw o.1 refl)
+
+permitted : (ctx qr : q_r) (qs : q) (aa : a) → qualifier_typable_context qr qs ctx →
+  vpa_assignability qs aa ≡ Assignable → runtime_vpa_assignability qr aa ≡ Final → ⊥
+unfolding vpa_assignability vpa_mutability_runtime
+permitted ctx qr qs Assignable p k t = absurd cc
+permitted ctx Mut_r qs RDA p k t = absurd cc
+permitted Mut_r Imm_r Mut RDA p k t = p
+permitted Imm_r Imm_r Mut RDA p k t = p
+permitted ctx qr Mut Final p k t = absurd cc
+permitted ctx qr Imm Final p k t = absurd cc
+permitted ctx Imm_r Imm RDA p k t = absurd cc
+permitted ctx qr RDM Final p k t = absurd cc
+permitted ctx Imm_r RDM RDA p k t = absurd cc
+permitted ctx qr RO Final p k t = absurd cc
+permitted ctx Imm_r RO RDA p k t = absurd cc
+permitted ctx qr Lost Final p k t = absurd cc
+permitted ctx Imm_r Lost RDA p k t = absurd cc
+permitted ctx qr Bot Final p k t = absurd cc
+permitted ctx Imm_r Bot RDA p k t = absurd cc
+
+write_safe : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {x f i : Loc} {T : qualified_type} {o : Obj} {aa bb : a} →
+  wf_r_config CT Γ r h → static_getType Γ x ≡ some T → sf_assignability_rel CT T.sctype f aa →
+  vpa_assignability T.sqtype aa ≡ Assignable → runtime_getVal r x ≡ some (Iot i) → runtime_getObj h i ≡ some o →
+  sf_assignability_rel CT o.rt_type.rctype f bb → runtime_vpa_assignability o.rt_type.rqtype bb ≡ Final → ⊥
+write_safe {CT} {Γ} {r} {h} {x} {f} {i} {T} {o} {aa} {bb} w s sa assign rx obj ra bad =
+  let z = extract_receiver_from_wf_config w in
+  let rt : r_type h i ≡ some o.rt_type = rw obj refl in
+  let typed = subst (typed_at CT T z.1) rt (corr z.2 z.4 w s rx) in
+  let eq = sf_assignability_deterministic_rel (sf_assignability_subtyping typed.0 sa) ra in
+  permitted z.1 o.rt_type.rqtype T.sqtype aa typed.1 assign (rw eq bad)
+
+pub well_typed_field_write_no_mutation_exp : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r r' : r_env} {h h' : heap} {x f y : Loc} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt (SFldWrite x f y) Δ →
+  eval_stmt CT r h (SFldWrite x f y) MUTATIONEXP r' h' → ⊥
+well_typed_field_write_no_mutation_exp w (ST_FldWrite_abstract_state {Tx = T} {aa = aa} g s y t d sa p a1) (SBS_FldWrite_MUTATIONEXP rx obj v ra vy bad) =
+  write_safe w s sa a1 rx obj ra bad
+well_typed_field_write_no_mutation_exp w (ST_FldWrite_concrete_state {Tx = T} {aa = aa} g s y t d sa p a1) (SBS_FldWrite_MUTATIONEXP rx obj v ra vy bad) =
+  write_safe w s sa (concrete_assignable_implies_assignable T.sqtype aa a1) rx obj ra bad
+well_typed_field_write_no_mutation_exp w (ST_FldWrite_readonly_state {Tx = T} {aa = aa} g s y t d sa p a1) (SBS_FldWrite_MUTATIONEXP rx obj v ra vy bad) =
+  write_safe w s sa a1 rx obj ra bad
+well_typed_field_write_no_mutation_exp w (ST_FldWrite_transitive_state {Tx = T} {aa = aa} g s y t d sa p a1) (SBS_FldWrite_MUTATIONEXP rx obj v ra vy bad) =
+  write_safe w s sa (concrete_assignable_implies_assignable T.sqtype aa a1) rx obj ra bad
+
+-- These types document the remaining proof obligations. Neither is postulated.
+abbrev pub Preservation : class_table → Type 0
+Preservation CT = (Γ Δ : s_env) (mt : method_scope) (r r' : r_env) (h h' : heap) (s : stmt) →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' → wf_r_config CT Δ r' h'
+
+abbrev pub CallFrame : class_table → Type 0
+CallFrame CT = (Γ Δ : s_env) (mt : method_scope) (r : r_env) (h : heap) (x m y i c : Loc) (zs : List Loc) (vs : List value) (md : method_def) →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt (SCall x m y zs) Δ → runtime_getVal r y ≡ some (Iot i) →
+  r_basetype h i ≡ some c → FindMethodWithName CT c m md → runtime_lookup_list r zs ≡ some vs →
+  (out : s_env) × stmt_typing CT (md.msignature.mreceiver ∷ md.msignature.mparams) md.msignature.mscope md.mbody.mbody_stmt out ×
+  wf_r_config CT (md.msignature.mreceiver ∷ md.msignature.mparams) (frame i vs) h
+
+pub no_mutation_given_preservation_and_frames : {CT : class_table} → Preservation CT → CallFrame CT →
+  {r r' : r_env} {h h' : heap} {s : stmt} (Γ Δ : s_env) (mt : method_scope) →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt s Δ → eval_stmt CT r h s MUTATIONEXP r' h' → ⊥
+no_mutation_given_preservation_and_frames pres calls _ _ _ w typing (SBS_FldWrite_MUTATIONEXP rx obj v ra vy bad) =
+  well_typed_field_write_no_mutation_exp w typing (SBS_FldWrite_MUTATIONEXP rx obj v ra vy bad)
+no_mutation_given_preservation_and_frames pres calls _ _ _ w typing (SBS_Call_MUTATIONEXP_Body rx base find args body) =
+  let callee = calls _ _ _ _ _ _ _ _ _ _ _ _ _ w typing rx base find args in
+  no_mutation_given_preservation_and_frames pres calls _ _ _ callee.2 callee.1 body
+no_mutation_given_preservation_and_frames pres calls _ _ _ w (ST_Seq g t1 t2) (SBS_Seq_MUTATIONEXP_first p) =
+  no_mutation_given_preservation_and_frames pres calls _ _ _ w t1 p
+no_mutation_given_preservation_and_frames pres calls _ _ _ w (ST_Seq g t1 t2) (SBS_Seq_MUTATIONEXP_second p k) =
+  no_mutation_given_preservation_and_frames pres calls _ _ _ (pres _ _ _ _ _ _ _ _ w t1 p) t2 k

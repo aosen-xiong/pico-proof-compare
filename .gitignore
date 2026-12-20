@@ -1,0 +1,6 @@
+/antt-checker-linux-x86_64/
+.DS_Store
+*.agdai
+*.olean
+.lake/
+_build/

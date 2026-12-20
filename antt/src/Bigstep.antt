@@ -1,0 +1,920 @@
+from native.Decide use ℕ_discrete
+from std.Logic use ◌≢◌, ◌⊎◌, inl, inr
+from pico.Syntax use method_scope, Build_qualified_type, q_f, Mut_f, Imm_f, RO_f, RDM_f, Loc, var, heap, Obj, value, Null_a, Iot, r_env, var_mapping, set_vars, set_fields_map, runtime_type, class_name, class_table, q_r, Mut_r, Imm_r, q_c, Mut_c, Imm_c, RDM_c, q, Mut, Imm, RO, RDM, Lost, Bot, a, Assignable, Final, RDA, expr, ENull, EVar, EField, stmt, SSkip, SLocal, SNew, SFldWrite, SCall, SSeq, SVarAss, qualified_type, field_def, method_def, s_env
+from pico.Helpers use static_getType_list, mapM_cons, Forall_nil, Forall_cons, Forall_nth_error, update_same, static_getType_dom, gget_last2, update_diff, Forall2_nth_error, runtime_getObj, runtime_getVal, getVal, update, update_length, runtime_lookup_list, mapM_length, runtime_getObj_dom, Forall, Forall2, Forall2_nil, Forall2_cons, bound, static_getType
+from pico.Typing use expr_has_type, ET_Null, ET_Var, ET_Field_abstract_state, ET_Field_readonly_state, FieldLookup, FL_Found, field_inheritance_subtyping, collect_fields_deterministic_rel, find_method_with_name_deterministic, sf_assignability_deterministic_rel, FindMethodWithName, sf_assignability_rel, CollectFields, wf_senv, wf_class_table, get_this_qualified_type
+from pico.Subtyping use gget, base_subtype, base_trans, qualified_type_subtype, qualified_type_subtype_base_subtype, qualified_type_subtype_q_subtype, q_subtype, q_refl, q_rd, q_bot
+from pico.ViewpointAdaptation use vpa_mutability_stype_fld_abstract_state, vpa_mutability_stype_fld_readonly_state, vpa_mutability_tt_abstract_state, vpa_mutability_tt_readonly_state, vpa_mutability_object_creation, vpa_mutability_rec_fld, vpa_mutability_runtime
+from std.List use List, [], ◌∷◌, ◌++◌
+from native.List use length
+from Prim.Native.Nat use zero, suc, ◌<◌
+from std.Option use Option, some, none, some_inj
+from std.Path use ◌≡◌, refl, ap, subst, sym
+from std.Bool use Bool, true, false
+
+pub data reachable (h : heap) : Loc → Loc → Type 0 where
+  rch_heap : {l : Loc} → l < length h → reachable h l l
+  rch_step : {i j : Loc} {o : Obj} {f : var} → j < length h → runtime_getObj h i ≡ some o →
+    getVal o.fields_map f ≡ some (Iot j) → reachable h i j
+  rch_trans : {i j k : Loc} → reachable h i j → reachable h j k → reachable h i k
+
+abbrev pub heap_edge : heap → Loc → Loc → Type 0
+heap_edge h i j = (o : Obj) × (f : var) × (runtime_getObj h i ≡ some o) × (getVal o.fields_map f ≡ some (Iot j)) × (j < length h)
+pub heap_edge_reachable : {h : heap} {i j : Loc} → heap_edge h i j → reachable h i j
+heap_edge_reachable w = rch_step {o = w.0} {f = w.1} w.4 w.2 w.3
+pub heap_edge_target_dom : {h : heap} {i j : Loc} → heap_edge h i j → j < length h
+heap_edge_target_dom w = w.4
+pub reachable_source_dom : {h : heap} {i j : Loc} → reachable h i j → i < length h
+reachable_source_dom (rch_heap d) = d
+reachable_source_dom {h} {i} (rch_step {o = o} d p q1) = runtime_getObj_dom i o h p
+reachable_source_dom (rch_trans p r) = reachable_source_dom p
+pub reachable_target_dom : {h : heap} {i j : Loc} → reachable h i j → j < length h
+reachable_target_dom (rch_heap d) = d
+reachable_target_dom (rch_step d p r) = d
+reachable_target_dom (rch_trans p r) = reachable_target_dom r
+
+abbrev pub get_this_var_mapping : var_mapping → Option Loc
+get_this_var_mapping [] = none
+get_this_var_mapping (Null_a ∷ xs) = none
+get_this_var_mapping (Iot i ∷ xs) = some i
+pub get_this_var_mapping_app_null_last : (vs : var_mapping) → get_this_var_mapping (vs ++ (Null_a ∷ [])) ≡ get_this_var_mapping vs
+get_this_var_mapping_app_null_last [] = refl
+get_this_var_mapping_app_null_last (Null_a ∷ xs) = refl
+get_this_var_mapping_app_null_last (Iot i ∷ xs) = refl
+pub get_this_var_mapping_update_vars_app_null : (r : r_env) →
+  get_this_var_mapping (set_vars r (r.vars ++ (Null_a ∷ []))).vars ≡ get_this_var_mapping r.vars
+get_this_var_mapping_update_vars_app_null r = get_this_var_mapping_app_null_last r.vars
+
+abbrev pub r_muttype : heap → Loc → Option q_r
+r_muttype h i = elim (runtime_getObj h i) [ none ↦ none | some o ↦ some o.rt_type.rqtype ]
+abbrev pub r_basetype : heap → Loc → Option class_name
+r_basetype h i = elim (runtime_getObj h i) [ none ↦ none | some o ↦ some o.rt_type.rctype ]
+abbrev pub r_type : heap → Loc → Option runtime_type
+r_type h i = elim (runtime_getObj h i) [ none ↦ none | some o ↦ some o.rt_type ]
+abbrev pub write_at : heap → Loc → var → value → Option Obj → heap
+write_at h i f v none = h
+write_at h i f v (some o) = update i (set_fields_map o (update f v o.fields_map)) h
+abbrev pub update_field : heap → Loc → var → value → heap
+update_field h i f v = write_at h i f v (runtime_getObj h i)
+write_len : (h : heap) (i f : Loc) (v : value) (o : Option Obj) → length (write_at h i f v o) ≡ length h
+write_len h i f v none = refl
+write_len h i f v (some o) = update_length i (set_fields_map o (update f v o.fields_map)) h
+pub update_field_length : (h : heap) (i f : Loc) (v : value) → length (update_field h i f v) ≡ length h
+update_field_length h i f v = write_len h i f v (runtime_getObj h i)
+
+abbrev pub vpa_mutability_runtime_bound_agree : q_r → q_c → Bool
+vpa_mutability_runtime_bound_agree Mut_r Imm_c = false
+vpa_mutability_runtime_bound_agree Mut_r Mut_c = true
+vpa_mutability_runtime_bound_agree Imm_r Imm_c = true
+vpa_mutability_runtime_bound_agree Imm_r Mut_c = false
+vpa_mutability_runtime_bound_agree qr RDM_c = true
+
+abbrev pub wf_rtypeuse : class_table → q_r → class_name → Type 0
+wf_rtypeuse CT qr c = elim (bound CT c) [ none ↦ ⊥ | some qc ↦ (c < length CT) × (vpa_mutability_runtime_bound_agree qr qc ≡ true) ]
+abbrev pub context_ok : q_r → q → Type 0
+context_ok Mut_r Mut = Unit
+context_ok Mut_r Imm = ⊥
+context_ok Mut_r RO = Unit
+context_ok Mut_r Lost = Unit
+context_ok Mut_r RDM = ⊥
+context_ok Mut_r Bot = ⊥
+context_ok Imm_r Mut = ⊥
+context_ok Imm_r Imm = Unit
+context_ok Imm_r RO = Unit
+context_ok Imm_r Lost = Unit
+context_ok Imm_r RDM = ⊥
+context_ok Imm_r Bot = ⊥
+abbrev pub qualifier_typable_heap : q_r → q → Type 0
+qualifier_typable_heap Mut_r Mut = Unit
+qualifier_typable_heap Mut_r Imm = ⊥
+qualifier_typable_heap Mut_r RO = Unit
+qualifier_typable_heap Mut_r Lost = ⊥
+qualifier_typable_heap Mut_r RDM = ⊥
+qualifier_typable_heap Mut_r Bot = ⊥
+qualifier_typable_heap Imm_r Mut = ⊥
+qualifier_typable_heap Imm_r Imm = Unit
+qualifier_typable_heap Imm_r RO = Unit
+qualifier_typable_heap Imm_r Lost = ⊥
+qualifier_typable_heap Imm_r RDM = ⊥
+qualifier_typable_heap Imm_r Bot = ⊥
+abbrev pub qualifier_typable_context : q_r → q → q_r → Type 0
+qualifier_typable_context qr qs ctx = context_ok qr (vpa_mutability_runtime ctx qs)
+abbrev pub wf_field_value : class_table → heap → q_r → value → field_def → Type 0
+wf_field_value CT h qr Null_a fd = Unit
+wf_field_value CT h qr (Iot i) fd = elim (runtime_getObj h i) [ none ↦ ⊥ | some o ↦
+  (t : runtime_type) × (r_type h i ≡ some t) × base_subtype CT t.rctype fd.ftype.f_base_type ×
+    qualifier_typable_heap t.rqtype (vpa_mutability_rec_fld qr fd.ftype.mutability) ]
+abbrev pub wf_obj : class_table → heap → Loc → Type 0
+wf_obj CT h i = elim (runtime_getObj h i) [ none ↦ ⊥ | some o ↦
+  wf_rtypeuse CT o.rt_type.rqtype o.rt_type.rctype × (fs : List field_def) × CollectFields CT o.rt_type.rctype fs ×
+  (length o.fields_map ≡ length fs) × Forall2 (wf_field_value CT h o.rt_type.rqtype) o.fields_map fs ]
+abbrev pub live : heap → value → Type 0
+live h Null_a = Unit
+live h (Iot l) = elim (runtime_getObj h l) [ none ↦ ⊥ | some o ↦ Unit ]
+abbrev pub wf_renv : class_table → r_env → heap → Type 0
+wf_renv CT r h = (zero < length r.vars) × ((i : Loc) × (get_this_var_mapping r.vars ≡ some i) × (i < length h)) × Forall (live h) r.vars
+abbrev pub wf_heap : class_table → heap → Type 0
+wf_heap CT h = (i : Loc) → i < length h → wf_obj CT h i
+abbrev pub typed_at : class_table → qualified_type → q_r → Option runtime_type → Type 0
+typed_at CT T ctx none = ⊥
+typed_at CT T ctx (some t) = base_subtype CT t.rctype T.sctype × qualifier_typable_context t.rqtype T.sqtype ctx
+abbrev pub wf_r_typable : class_table → heap → Loc → qualified_type → q_r → Type 0
+wf_r_typable CT h i T ctx = typed_at CT T ctx (r_type h i)
+abbrev pub typed_value : class_table → heap → qualified_type → q_r → value → Type 0
+typed_value CT h T ctx Null_a = Unit
+typed_value CT h T ctx (Iot i) = wf_r_typable CT h i T ctx
+abbrev pub wf_r_config : class_table → s_env → r_env → heap → Type 0
+wf_r_config CT Γ r h = wf_class_table CT × wf_heap CT h × wf_renv CT r h × wf_senv CT Γ × (length Γ ≡ length r.vars) ×
+  ((l : Loc) (ctx : q_r) → get_this_var_mapping r.vars ≡ some l → r_muttype h l ≡ some ctx →
+    (i : var) → i < length Γ → (T : qualified_type) → static_getType Γ i ≡ some T →
+    elim (runtime_getVal r i) [ none ↦ ⊥ | some v ↦ typed_value CT h T ctx v ])
+
+pub data eval_result : Type 0 where
+  OK : eval_result
+  MUTATIONEXP : eval_result
+  NPE : eval_result
+abbrev pub runtime_vpa_assignability : q_r → a → a
+runtime_vpa_assignability qr Assignable = Assignable
+runtime_vpa_assignability qr Final = Final
+runtime_vpa_assignability Mut_r RDA = Assignable
+runtime_vpa_assignability Imm_r RDA = Final
+abbrev pub reachable_locations_from_initial_env : heap → r_env → Loc → Type 0
+reachable_locations_from_initial_env h r j = (x : var) × (i : Loc) × (runtime_getVal r x ≡ some (Iot i)) × reachable h i j
+
+pub data eval_expr (CT : class_table) (r : r_env) (h : heap) : expr → value → eval_result → r_env → heap → Type 0 where
+  EBS_Null : eval_expr CT r h ENull Null_a OK r h
+  EBS_Val : {x : var} {v : value} → runtime_getVal r x ≡ some v → eval_expr CT r h (EVar x) v OK r h
+  EBS_Field : {x f i : var} {o : Obj} {v : value} → runtime_getVal r x ≡ some (Iot i) →
+    runtime_getObj h i ≡ some o → getVal o.fields_map f ≡ some v → eval_expr CT r h (EField x f) v OK r h
+  EBS_Field_NPE : {x f : var} → runtime_getVal r x ≡ some Null_a → eval_expr CT r h (EField x f) Null_a NPE r h
+
+pub eval_expr_deterministic : {CT : class_table} {r r1 r2 : r_env} {h h1 h2 : heap} {e : expr} {v w : value} {s t : eval_result} →
+  eval_expr CT r h e v s r1 h1 → eval_expr CT r h e w t r2 h2 → (v ≡ w) × (s ≡ t) × (r1 ≡ r2) × (h1 ≡ h2)
+eval_expr_deterministic EBS_Null EBS_Null = (refl, refl, refl, refl)
+eval_expr_deterministic (EBS_Val p) (EBS_Val k) = (cc, refl, refl, refl)
+eval_expr_deterministic (EBS_Field p s t) (EBS_Field k u w) = (cc, refl, refl, refl)
+eval_expr_deterministic (EBS_Field p s t) (EBS_Field_NPE k) = absurd cc
+eval_expr_deterministic (EBS_Field_NPE k) (EBS_Field p s t) = absurd cc
+eval_expr_deterministic (EBS_Field_NPE k) (EBS_Field_NPE p) = (refl, refl, refl, refl)
+
+-- Intermediate equalities in Rocq are substituted directly into the indices.
+abbrev pub frame : Loc → List value → r_env
+frame i vs = record { vars = Iot i ∷ vs }
+abbrev pub put : r_env → var → value → r_env
+put r x v = set_vars r (update x v r.vars)
+abbrev pub allocate : heap → q_r → q_c → class_name → List value → heap
+allocate h ctx qc c vs = h ++ (record { rt_type = record { rqtype = vpa_mutability_object_creation ctx qc; rctype = c }; fields_map = vs } ∷ [])
+
+pub data eval_stmt (CT : class_table) : r_env → heap → stmt → eval_result → r_env → heap → Type 0 where
+  SBS_Skip : {r : r_env} {h : heap} → eval_stmt CT r h SSkip OK r h
+  SBS_Local : {r : r_env} {h : heap} {T : qualified_type} {x : var} → runtime_getVal r x ≡ none →
+    eval_stmt CT r h (SLocal T x) OK (set_vars r (r.vars ++ (Null_a ∷ []))) h
+  SBS_Assign : {r : r_env} {h : heap} {x : var} {e : expr} {v w : value} →
+    runtime_getVal r x ≡ some v → eval_expr CT r h e w OK r h → eval_stmt CT r h (SVarAss x e) OK (put r x w) h
+  SBS_Assign_NPE : {r : r_env} {h : heap} {x : var} {e : expr} {v w : value} →
+    runtime_getVal r x ≡ some v → eval_expr CT r h e w NPE r h → eval_stmt CT r h (SVarAss x e) NPE r h
+  SBS_FldWrite_NPE : {r : r_env} {h : heap} {x f y : var} → runtime_getVal r x ≡ some Null_a →
+    eval_stmt CT r h (SFldWrite x f y) NPE r h
+  SBS_FldWrite : {r : r_env} {h : heap} {x f y i : var} {o : Obj} {aa : a} {v w : value} →
+    runtime_getVal r x ≡ some (Iot i) → runtime_getObj h i ≡ some o → getVal o.fields_map f ≡ some v →
+    sf_assignability_rel CT o.rt_type.rctype f aa → runtime_getVal r y ≡ some w →
+    runtime_vpa_assignability o.rt_type.rqtype aa ≡ Assignable → eval_stmt CT r h (SFldWrite x f y) OK r (update_field h i f w)
+  SBS_FldWrite_MUTATIONEXP : {r : r_env} {h : heap} {x f y i : var} {o : Obj} {aa : a} {v w : value} →
+    runtime_getVal r x ≡ some (Iot i) → runtime_getObj h i ≡ some o → getVal o.fields_map f ≡ some v →
+    sf_assignability_rel CT o.rt_type.rctype f aa → runtime_getVal r y ≡ some w →
+    runtime_vpa_assignability o.rt_type.rqtype aa ≡ Final → eval_stmt CT r h (SFldWrite x f y) MUTATIONEXP r h
+  SBS_New : {r : r_env} {h : heap} {x c i : var} {qc : q_c} {ys : List var} {ctx : q_r} {vs : List value} →
+    runtime_getVal r zero ≡ some (Iot i) → runtime_lookup_list r ys ≡ some vs → r_muttype h i ≡ some ctx →
+    eval_stmt CT r h (SNew x qc c ys) OK (put r x (Iot (length h))) (allocate h ctx qc c vs)
+  SBS_Call_NPE : {r : r_env} {h : heap} {x m y : var} {zs : List var} → runtime_getVal r y ≡ some Null_a →
+    eval_stmt CT r h (SCall x m y zs) NPE r h
+  SBS_Call : {r r' : r_env} {h h' : heap} {x m y i c : var} {zs : List var} {vs : List value} {md : method_def} {v : value} →
+    runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c → FindMethodWithName CT c m md →
+    runtime_lookup_list r zs ≡ some vs → eval_stmt CT (frame i vs) h md.mbody.mbody_stmt OK r' h' →
+    runtime_getVal r' md.mbody.mreturn ≡ some v →
+    eval_stmt CT r h (SCall x m y zs) OK (put r x v) h'
+  SBS_Call_NPE_Body : {r r' : r_env} {h h' : heap} {x m y i c : var} {zs : List var} {vs : List value} {md : method_def} →
+    runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c → FindMethodWithName CT c m md →
+    runtime_lookup_list r zs ≡ some vs → eval_stmt CT (frame i vs) h md.mbody.mbody_stmt NPE r' h' →
+    eval_stmt CT r h (SCall x m y zs) NPE r' h'
+  SBS_Call_MUTATIONEXP_Body : {r r' : r_env} {h h' : heap} {x m y i c : var} {zs : List var} {vs : List value} {md : method_def} →
+    runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c → FindMethodWithName CT c m md →
+    runtime_lookup_list r zs ≡ some vs → eval_stmt CT (frame i vs) h md.mbody.mbody_stmt MUTATIONEXP r' h' →
+    eval_stmt CT r h (SCall x m y zs) MUTATIONEXP r' h'
+  SBS_Seq : {r r' r'' : r_env} {h h' h'' : heap} {s t : stmt} →
+    eval_stmt CT r h s OK r' h' → eval_stmt CT r' h' t OK r'' h'' → eval_stmt CT r h (SSeq s t) OK r'' h''
+  SBS_Seq_NPE_first : {r r' : r_env} {h h' : heap} {s t : stmt} →
+    eval_stmt CT r h s NPE r' h' → eval_stmt CT r h (SSeq s t) NPE r' h'
+  SBS_Seq_NPE_second : {r r' r'' : r_env} {h h' h'' : heap} {s t : stmt} →
+    eval_stmt CT r h s OK r' h' → eval_stmt CT r' h' t NPE r'' h'' → eval_stmt CT r h (SSeq s t) NPE r'' h''
+  SBS_Seq_MUTATIONEXP_first : {r r' : r_env} {h h' : heap} {s t : stmt} →
+    eval_stmt CT r h s MUTATIONEXP r' h' → eval_stmt CT r h (SSeq s t) MUTATIONEXP r' h'
+  SBS_Seq_MUTATIONEXP_second : {r r' r'' : r_env} {h h' h'' : heap} {s t : stmt} →
+    eval_stmt CT r h s OK r' h' → eval_stmt CT r' h' t MUTATIONEXP r'' h'' → eval_stmt CT r h (SSeq s t) MUTATIONEXP r'' h''
+
+pub Forall2_length : {A B : Type 0} {P : A → B → Type 0} {xs : List A} {ys : List B} →
+  Forall2 P xs ys → length xs ≡ length ys
+Forall2_length Forall2_nil = refl
+Forall2_length (Forall2_cons p ps) = ap suc (Forall2_length ps)
+
+pub runtime_lookup_list_preserves_length : (r : r_env) (xs : List var) (vs : List value) →
+  runtime_lookup_list r xs ≡ some vs → length vs ≡ length xs
+runtime_lookup_list_preserves_length r xs vs = mapM_length (runtime_getVal r) xs vs
+
+pub heap_extension_preserves_objects : (h : heap) (o : Obj) (i : Loc) →
+  i < length h → runtime_getObj (h ++ (o ∷ [])) i ≡ runtime_getObj h i
+heap_extension_preserves_objects = gget_last2
+
+pub get_this_qualified_type_nth_error : (Γ : s_env) (T : qualified_type) →
+  get_this_qualified_type Γ ≡ some T → static_getType Γ zero ≡ some T
+get_this_qualified_type_nth_error Γ T p = p
+this_lookup : (xs : var_mapping) (i : Loc) → get_this_var_mapping xs ≡ some i → gget xs zero ≡ some (Iot i)
+this_lookup [] i p = absurd cc
+this_lookup (Null_a ∷ xs) i p = absurd cc
+this_lookup (Iot j ∷ xs) i p = cc
+pub get_this_var_mapping_runtime_getVal : (r : r_env) (i : Loc) →
+  get_this_var_mapping r.vars ≡ some i → runtime_getVal r zero ≡ some (Iot i)
+get_this_var_mapping_runtime_getVal r i = this_lookup r.vars i
+
+pub vpa_mutability_tt_sctype_abstract_state : (T U : qualified_type) → (vpa_mutability_tt_abstract_state T U).sctype ≡ U.sctype
+unfolding vpa_mutability_tt_abstract_state
+vpa_mutability_tt_sctype_abstract_state T U = refl
+pub vpa_mutability_tt_sctype_readonly_state : (T U : qualified_type) → (vpa_mutability_tt_readonly_state T U).sctype ≡ U.sctype
+unfolding vpa_mutability_tt_readonly_state
+vpa_mutability_tt_sctype_readonly_state T U = refl
+
+widen : (qr ctx : q_r) {u v : q} → q_subtype u v → qualifier_typable_context qr u ctx → qualifier_typable_context qr v ctx
+unfolding vpa_mutability_runtime
+widen qr ctx (q_refl p) h = h
+widen Mut_r Mut_r q_rd h = tt
+widen Mut_r Mut_r q_bot h = absurd h
+widen Mut_r Imm_r q_rd h = tt
+widen Mut_r Imm_r q_bot h = absurd h
+widen Imm_r Mut_r q_rd h = tt
+widen Imm_r Mut_r q_bot h = absurd h
+widen Imm_r Imm_r q_rd h = tt
+widen Imm_r Imm_r q_bot h = absurd h
+
+pub qualifier_typable_subtype : {CT : class_table} {qr : q_r} {T U : qualified_type} {ctx : q_r} →
+  qualified_type_subtype CT T U → qualifier_typable_context qr T.sqtype ctx → qualifier_typable_context qr U.sqtype ctx
+qualifier_typable_subtype {CT} {qr} {T} {U} {ctx} p = widen qr ctx (qualified_type_subtype_q_subtype p)
+
+typed_widen : {CT : class_table} {T U : qualified_type} (ctx : q_r) (o : Option runtime_type) →
+  typed_at CT T ctx o → qualified_type_subtype CT T U → typed_at CT U ctx o
+typed_widen ctx none h p = absurd h
+typed_widen ctx (some t) h p = (base_trans h.0 (qualified_type_subtype_base_subtype p), qualifier_typable_subtype {qr = t.rqtype} {ctx = ctx} p h.1)
+pub wf_r_typable_subtype : {CT : class_table} {h : heap} {i : Loc} {T U : qualified_type} {ctx : q_r} →
+  wf_heap CT h → wf_r_typable CT h i T ctx → qualified_type_subtype CT T U → wf_r_typable CT h i U ctx
+wf_r_typable_subtype {CT} {h} {i} {T} {U} {ctx} wh w p = typed_widen ctx (r_type h i) w p
+
+pub nth_error_update_neq : {A : Type 0} (xs : List A) (i j : Loc) (v : A) → i ≢ j → gget (update i v xs) j ≡ gget xs j
+nth_error_update_neq xs i j v = update_diff i j v xs
+pub Forall2_nth_error_prop : {A B : Type 0} (P : A → B → Type 0) (xs : List A) (ys : List B) (i : Loc) (x : A) (y : B) →
+  Forall2 P xs ys → gget xs i ≡ some x → gget ys i ≡ some y → P x y
+Forall2_nth_error_prop P xs ys i x y = Forall2_nth_error P i x y
+
+align : {CT : class_table} {r b r1 r2 : r_env} {h k h1 h2 : heap} {s u : stmt} {t v : eval_result} →
+  eval_stmt CT r h s t r1 h1 → eval_stmt CT b k u v r2 h2 → b ≡ r → k ≡ h → u ≡ s → eval_stmt CT r h s v r2 h2
+align {CT} {r} {b} {r1} {r2} {h} {k} {h1} {h2} {s} {u} {t} {v} p q1 er eh es =
+  subst (λ x. eval_stmt CT r h x v r2 h2) es
+    (subst (λ x. eval_stmt CT r x u v r2 h2) eh (subst (λ x. eval_stmt CT x k u v r2 h2) er q1))
+
+pub eval_stmt_deterministic : {CT : class_table} {r r1 r2 : r_env} {h h1 h2 : heap} {s : stmt} {t u : eval_result} →
+  eval_stmt CT r h s t r1 h1 → eval_stmt CT r h s u r2 h2 → (t ≡ u) × (r1 ≡ r2) × (h1 ≡ h2)
+eval_stmt_deterministic SBS_Skip SBS_Skip = (refl, refl, refl)
+eval_stmt_deterministic (SBS_Local p) (SBS_Local k) = (refl, refl, refl)
+eval_stmt_deterministic (SBS_Assign a1 p) (SBS_Assign b1 k) = (refl, cc (eval_expr_deterministic p k).0, refl)
+eval_stmt_deterministic (SBS_Assign a1 p) (SBS_Assign_NPE b1 k) = absurd (cc (eval_expr_deterministic p k).1)
+eval_stmt_deterministic (SBS_Assign_NPE a1 p) (SBS_Assign b1 k) = absurd (cc (eval_expr_deterministic p k).1)
+eval_stmt_deterministic (SBS_Assign_NPE a1 p) (SBS_Assign_NPE b1 k) = (refl, refl, refl)
+eval_stmt_deterministic (SBS_FldWrite {o = ao} a1 a2 a3 a4 a5 a6) (SBS_FldWrite {o = bo} b1 b2 b3 b4 b5 b6) = (refl, refl, cc)
+eval_stmt_deterministic (SBS_FldWrite {o = ao} a1 a2 a3 a4 a5 a6) (SBS_FldWrite_NPE b1) = absurd cc
+eval_stmt_deterministic (SBS_FldWrite {o = ao} a1 a2 a3 a4 a5 a6) (SBS_FldWrite_MUTATIONEXP {o = bo} b1 b2 b3 b4 b5 b6) = 
+  let eq : bo ≡ ao = cc in
+  let aa = sf_assignability_deterministic_rel a4 (subst (λ x. sf_assignability_rel _ x.rt_type.rctype _ _) eq b4) in
+  absurd (cc aa)
+eval_stmt_deterministic (SBS_FldWrite_NPE a1) (SBS_FldWrite {o = bo} b1 b2 b3 b4 b5 b6) = absurd cc
+eval_stmt_deterministic (SBS_FldWrite_NPE a1) (SBS_FldWrite_NPE b1) = (refl, refl, refl)
+eval_stmt_deterministic (SBS_FldWrite_NPE a1) (SBS_FldWrite_MUTATIONEXP {o = bo} b1 b2 b3 b4 b5 b6) = absurd cc
+eval_stmt_deterministic (SBS_FldWrite_MUTATIONEXP {o = ao} a1 a2 a3 a4 a5 a6) (SBS_FldWrite {o = bo} b1 b2 b3 b4 b5 b6) = 
+  let eq : bo ≡ ao = cc in
+  let aa = sf_assignability_deterministic_rel a4 (subst (λ x. sf_assignability_rel _ x.rt_type.rctype _ _) eq b4) in
+  absurd (cc aa)
+eval_stmt_deterministic (SBS_FldWrite_MUTATIONEXP {o = ao} a1 a2 a3 a4 a5 a6) (SBS_FldWrite_NPE b1) = absurd cc
+eval_stmt_deterministic (SBS_FldWrite_MUTATIONEXP {o = ao} a1 a2 a3 a4 a5 a6) (SBS_FldWrite_MUTATIONEXP {o = bo} b1 b2 b3 b4 b5 b6) = (refl, refl, refl)
+eval_stmt_deterministic (SBS_New p q1 s) (SBS_New k l t) = (refl, refl, cc)
+eval_stmt_deterministic (SBS_Call {c = ac} a1 a2 a3 a4 a5 a6) (SBS_Call {c = bc} b1 b2 b3 b4 b5 b6) = 
+  let eq : bc ≡ ac = cc in
+  let md = find_method_with_name_deterministic a3 (subst (λ x. FindMethodWithName _ x _ _) eq b3) in
+  let ih = eval_stmt_deterministic a5 (align a5 b5 cc refl (cc md)) in
+  (refl, cc (ih.1, md), ih.2)
+eval_stmt_deterministic (SBS_Call {c = ac} a1 a2 a3 a4 a5 a6) (SBS_Call_NPE b1) = absurd cc
+eval_stmt_deterministic (SBS_Call {c = ac} a1 a2 a3 a4 a5 a6) (SBS_Call_NPE_Body {c = bc} b1 b2 b3 b4 b5) = 
+  let eq : bc ≡ ac = cc in
+  let md = find_method_with_name_deterministic a3 (subst (λ x. FindMethodWithName _ x _ _) eq b3) in
+  let ih = eval_stmt_deterministic a5 (align a5 b5 cc refl (cc md)) in
+  absurd (cc ih.0)
+eval_stmt_deterministic (SBS_Call {c = ac} a1 a2 a3 a4 a5 a6) (SBS_Call_MUTATIONEXP_Body {c = bc} b1 b2 b3 b4 b5) = 
+  let eq : bc ≡ ac = cc in
+  let md = find_method_with_name_deterministic a3 (subst (λ x. FindMethodWithName _ x _ _) eq b3) in
+  let ih = eval_stmt_deterministic a5 (align a5 b5 cc refl (cc md)) in
+  absurd (cc ih.0)
+eval_stmt_deterministic (SBS_Call_NPE a1) (SBS_Call {c = bc} b1 b2 b3 b4 b5 b6) = absurd cc
+eval_stmt_deterministic (SBS_Call_NPE a1) (SBS_Call_NPE b1) = (refl, refl, refl)
+eval_stmt_deterministic (SBS_Call_NPE a1) (SBS_Call_NPE_Body {c = bc} b1 b2 b3 b4 b5) = absurd cc
+eval_stmt_deterministic (SBS_Call_NPE a1) (SBS_Call_MUTATIONEXP_Body {c = bc} b1 b2 b3 b4 b5) = absurd cc
+eval_stmt_deterministic (SBS_Call_NPE_Body {c = ac} a1 a2 a3 a4 a5) (SBS_Call {c = bc} b1 b2 b3 b4 b5 b6) = 
+  let eq : bc ≡ ac = cc in
+  let md = find_method_with_name_deterministic a3 (subst (λ x. FindMethodWithName _ x _ _) eq b3) in
+  let ih = eval_stmt_deterministic a5 (align a5 b5 cc refl (cc md)) in
+  absurd (cc ih.0)
+eval_stmt_deterministic (SBS_Call_NPE_Body {c = ac} a1 a2 a3 a4 a5) (SBS_Call_NPE b1) = absurd cc
+eval_stmt_deterministic (SBS_Call_NPE_Body {c = ac} a1 a2 a3 a4 a5) (SBS_Call_NPE_Body {c = bc} b1 b2 b3 b4 b5) = 
+  let eq : bc ≡ ac = cc in
+  let md = find_method_with_name_deterministic a3 (subst (λ x. FindMethodWithName _ x _ _) eq b3) in
+  let ih = eval_stmt_deterministic a5 (align a5 b5 cc refl (cc md)) in
+  ih
+eval_stmt_deterministic (SBS_Call_NPE_Body {c = ac} a1 a2 a3 a4 a5) (SBS_Call_MUTATIONEXP_Body {c = bc} b1 b2 b3 b4 b5) = 
+  let eq : bc ≡ ac = cc in
+  let md = find_method_with_name_deterministic a3 (subst (λ x. FindMethodWithName _ x _ _) eq b3) in
+  let ih = eval_stmt_deterministic a5 (align a5 b5 cc refl (cc md)) in
+  absurd (cc ih.0)
+eval_stmt_deterministic (SBS_Call_MUTATIONEXP_Body {c = ac} a1 a2 a3 a4 a5) (SBS_Call {c = bc} b1 b2 b3 b4 b5 b6) = 
+  let eq : bc ≡ ac = cc in
+  let md = find_method_with_name_deterministic a3 (subst (λ x. FindMethodWithName _ x _ _) eq b3) in
+  let ih = eval_stmt_deterministic a5 (align a5 b5 cc refl (cc md)) in
+  absurd (cc ih.0)
+eval_stmt_deterministic (SBS_Call_MUTATIONEXP_Body {c = ac} a1 a2 a3 a4 a5) (SBS_Call_NPE b1) = absurd cc
+eval_stmt_deterministic (SBS_Call_MUTATIONEXP_Body {c = ac} a1 a2 a3 a4 a5) (SBS_Call_NPE_Body {c = bc} b1 b2 b3 b4 b5) = 
+  let eq : bc ≡ ac = cc in
+  let md = find_method_with_name_deterministic a3 (subst (λ x. FindMethodWithName _ x _ _) eq b3) in
+  let ih = eval_stmt_deterministic a5 (align a5 b5 cc refl (cc md)) in
+  absurd (cc ih.0)
+eval_stmt_deterministic (SBS_Call_MUTATIONEXP_Body {c = ac} a1 a2 a3 a4 a5) (SBS_Call_MUTATIONEXP_Body {c = bc} b1 b2 b3 b4 b5) = 
+  let eq : bc ≡ ac = cc in
+  let md = find_method_with_name_deterministic a3 (subst (λ x. FindMethodWithName _ x _ _) eq b3) in
+  let ih = eval_stmt_deterministic a5 (align a5 b5 cc refl (cc md)) in
+  ih
+eval_stmt_deterministic (SBS_Seq a1 a2) (SBS_Seq b1 b2) = 
+  let ih = eval_stmt_deterministic a1 b1 in
+  eval_stmt_deterministic a2 (align a2 b2 (cc ih.1) (cc ih.2) refl)
+eval_stmt_deterministic (SBS_Seq a1 a2) (SBS_Seq_NPE_first b1) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq a1 a2) (SBS_Seq_NPE_second b1 b2) = 
+  let ih = eval_stmt_deterministic a1 b1 in
+  eval_stmt_deterministic a2 (align a2 b2 (cc ih.1) (cc ih.2) refl)
+eval_stmt_deterministic (SBS_Seq a1 a2) (SBS_Seq_MUTATIONEXP_first b1) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq a1 a2) (SBS_Seq_MUTATIONEXP_second b1 b2) = 
+  let ih = eval_stmt_deterministic a1 b1 in
+  eval_stmt_deterministic a2 (align a2 b2 (cc ih.1) (cc ih.2) refl)
+eval_stmt_deterministic (SBS_Seq_NPE_first a1) (SBS_Seq b1 b2) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_NPE_first a1) (SBS_Seq_NPE_first b1) = eval_stmt_deterministic a1 b1
+eval_stmt_deterministic (SBS_Seq_NPE_first a1) (SBS_Seq_NPE_second b1 b2) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_NPE_first a1) (SBS_Seq_MUTATIONEXP_first b1) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_NPE_first a1) (SBS_Seq_MUTATIONEXP_second b1 b2) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_NPE_second a1 a2) (SBS_Seq b1 b2) = 
+  let ih = eval_stmt_deterministic a1 b1 in
+  eval_stmt_deterministic a2 (align a2 b2 (cc ih.1) (cc ih.2) refl)
+eval_stmt_deterministic (SBS_Seq_NPE_second a1 a2) (SBS_Seq_NPE_first b1) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_NPE_second a1 a2) (SBS_Seq_NPE_second b1 b2) = 
+  let ih = eval_stmt_deterministic a1 b1 in
+  eval_stmt_deterministic a2 (align a2 b2 (cc ih.1) (cc ih.2) refl)
+eval_stmt_deterministic (SBS_Seq_NPE_second a1 a2) (SBS_Seq_MUTATIONEXP_first b1) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_NPE_second a1 a2) (SBS_Seq_MUTATIONEXP_second b1 b2) = 
+  let ih = eval_stmt_deterministic a1 b1 in
+  eval_stmt_deterministic a2 (align a2 b2 (cc ih.1) (cc ih.2) refl)
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_first a1) (SBS_Seq b1 b2) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_first a1) (SBS_Seq_NPE_first b1) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_first a1) (SBS_Seq_NPE_second b1 b2) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_first a1) (SBS_Seq_MUTATIONEXP_first b1) = eval_stmt_deterministic a1 b1
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_first a1) (SBS_Seq_MUTATIONEXP_second b1 b2) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_second a1 a2) (SBS_Seq b1 b2) = 
+  let ih = eval_stmt_deterministic a1 b1 in
+  eval_stmt_deterministic a2 (align a2 b2 (cc ih.1) (cc ih.2) refl)
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_second a1 a2) (SBS_Seq_NPE_first b1) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_second a1 a2) (SBS_Seq_NPE_second b1 b2) = 
+  let ih = eval_stmt_deterministic a1 b1 in
+  eval_stmt_deterministic a2 (align a2 b2 (cc ih.1) (cc ih.2) refl)
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_second a1 a2) (SBS_Seq_MUTATIONEXP_first b1) = absurd (cc (eval_stmt_deterministic a1 b1).0)
+eval_stmt_deterministic (SBS_Seq_MUTATIONEXP_second a1 a2) (SBS_Seq_MUTATIONEXP_second b1 b2) = 
+  let ih = eval_stmt_deterministic a1 b1 in
+  eval_stmt_deterministic a2 (align a2 b2 (cc ih.1) (cc ih.2) refl)
+
+-- Finite qualifier cases for the two read policies.
+abbrev read_law : (q → q_f → q) → Type 0
+read_law adapt = (ctx qr vr : q_r) (qs : q) (fq : q_f) → qualifier_typable_context qr qs ctx →
+  qualifier_typable_heap vr (vpa_mutability_rec_fld qr fq) → qualifier_typable_context vr (adapt qs fq) ctx
+read_abstract : read_law vpa_mutability_stype_fld_abstract_state
+unfolding vpa_mutability_runtime vpa_mutability_rec_fld vpa_mutability_stype_fld_abstract_state
+read_abstract Mut_r Mut_r Mut_r Mut Mut_f p k = tt
+read_abstract Mut_r Mut_r Mut_r Mut Imm_f p k = absurd k
+read_abstract Mut_r Mut_r Mut_r Mut RO_f p k = tt
+read_abstract Mut_r Mut_r Mut_r Mut RDM_f p k = tt
+read_abstract Mut_r Mut_r Mut_r Imm Mut_f p k = absurd p
+read_abstract Mut_r Mut_r Mut_r Imm Imm_f p k = absurd p
+read_abstract Mut_r Mut_r Mut_r Imm RO_f p k = absurd p
+read_abstract Mut_r Mut_r Mut_r Imm RDM_f p k = absurd p
+read_abstract Mut_r Mut_r Mut_r RO Mut_f p k = tt
+read_abstract Mut_r Mut_r Mut_r RO Imm_f p k = absurd k
+read_abstract Mut_r Mut_r Mut_r RO RO_f p k = tt
+read_abstract Mut_r Mut_r Mut_r RO RDM_f p k = tt
+read_abstract Mut_r Mut_r Mut_r RDM Mut_f p k = tt
+read_abstract Mut_r Mut_r Mut_r RDM Imm_f p k = absurd k
+read_abstract Mut_r Mut_r Mut_r RDM RO_f p k = tt
+read_abstract Mut_r Mut_r Mut_r RDM RDM_f p k = tt
+read_abstract Mut_r Mut_r Mut_r Lost Mut_f p k = tt
+read_abstract Mut_r Mut_r Mut_r Lost Imm_f p k = absurd k
+read_abstract Mut_r Mut_r Mut_r Lost RO_f p k = tt
+read_abstract Mut_r Mut_r Mut_r Lost RDM_f p k = tt
+read_abstract Mut_r Mut_r Mut_r Bot Mut_f p k = absurd p
+read_abstract Mut_r Mut_r Mut_r Bot Imm_f p k = absurd p
+read_abstract Mut_r Mut_r Mut_r Bot RO_f p k = absurd p
+read_abstract Mut_r Mut_r Mut_r Bot RDM_f p k = absurd p
+read_abstract Mut_r Mut_r Imm_r Mut Mut_f p k = absurd k
+read_abstract Mut_r Mut_r Imm_r Mut Imm_f p k = tt
+read_abstract Mut_r Mut_r Imm_r Mut RO_f p k = tt
+read_abstract Mut_r Mut_r Imm_r Mut RDM_f p k = absurd k
+read_abstract Mut_r Mut_r Imm_r Imm Mut_f p k = absurd p
+read_abstract Mut_r Mut_r Imm_r Imm Imm_f p k = absurd p
+read_abstract Mut_r Mut_r Imm_r Imm RO_f p k = absurd p
+read_abstract Mut_r Mut_r Imm_r Imm RDM_f p k = absurd p
+read_abstract Mut_r Mut_r Imm_r RO Mut_f p k = absurd k
+read_abstract Mut_r Mut_r Imm_r RO Imm_f p k = tt
+read_abstract Mut_r Mut_r Imm_r RO RO_f p k = tt
+read_abstract Mut_r Mut_r Imm_r RO RDM_f p k = absurd k
+read_abstract Mut_r Mut_r Imm_r RDM Mut_f p k = absurd k
+read_abstract Mut_r Mut_r Imm_r RDM Imm_f p k = tt
+read_abstract Mut_r Mut_r Imm_r RDM RO_f p k = tt
+read_abstract Mut_r Mut_r Imm_r RDM RDM_f p k = absurd k
+read_abstract Mut_r Mut_r Imm_r Lost Mut_f p k = absurd k
+read_abstract Mut_r Mut_r Imm_r Lost Imm_f p k = tt
+read_abstract Mut_r Mut_r Imm_r Lost RO_f p k = tt
+read_abstract Mut_r Mut_r Imm_r Lost RDM_f p k = absurd k
+read_abstract Mut_r Mut_r Imm_r Bot Mut_f p k = absurd p
+read_abstract Mut_r Mut_r Imm_r Bot Imm_f p k = absurd p
+read_abstract Mut_r Mut_r Imm_r Bot RO_f p k = absurd p
+read_abstract Mut_r Mut_r Imm_r Bot RDM_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r Mut Mut_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r Mut Imm_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r Mut RO_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r Mut RDM_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r Imm Mut_f p k = tt
+read_abstract Mut_r Imm_r Mut_r Imm Imm_f p k = absurd k
+read_abstract Mut_r Imm_r Mut_r Imm RO_f p k = tt
+read_abstract Mut_r Imm_r Mut_r Imm RDM_f p k = absurd k
+read_abstract Mut_r Imm_r Mut_r RO Mut_f p k = tt
+read_abstract Mut_r Imm_r Mut_r RO Imm_f p k = absurd k
+read_abstract Mut_r Imm_r Mut_r RO RO_f p k = tt
+read_abstract Mut_r Imm_r Mut_r RO RDM_f p k = absurd k
+read_abstract Mut_r Imm_r Mut_r RDM Mut_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r RDM Imm_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r RDM RO_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r RDM RDM_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r Lost Mut_f p k = tt
+read_abstract Mut_r Imm_r Mut_r Lost Imm_f p k = absurd k
+read_abstract Mut_r Imm_r Mut_r Lost RO_f p k = tt
+read_abstract Mut_r Imm_r Mut_r Lost RDM_f p k = absurd k
+read_abstract Mut_r Imm_r Mut_r Bot Mut_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r Bot Imm_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r Bot RO_f p k = absurd p
+read_abstract Mut_r Imm_r Mut_r Bot RDM_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r Mut Mut_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r Mut Imm_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r Mut RO_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r Mut RDM_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r Imm Mut_f p k = absurd k
+read_abstract Mut_r Imm_r Imm_r Imm Imm_f p k = tt
+read_abstract Mut_r Imm_r Imm_r Imm RO_f p k = tt
+read_abstract Mut_r Imm_r Imm_r Imm RDM_f p k = tt
+read_abstract Mut_r Imm_r Imm_r RO Mut_f p k = absurd k
+read_abstract Mut_r Imm_r Imm_r RO Imm_f p k = tt
+read_abstract Mut_r Imm_r Imm_r RO RO_f p k = tt
+read_abstract Mut_r Imm_r Imm_r RO RDM_f p k = tt
+read_abstract Mut_r Imm_r Imm_r RDM Mut_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r RDM Imm_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r RDM RO_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r RDM RDM_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r Lost Mut_f p k = absurd k
+read_abstract Mut_r Imm_r Imm_r Lost Imm_f p k = tt
+read_abstract Mut_r Imm_r Imm_r Lost RO_f p k = tt
+read_abstract Mut_r Imm_r Imm_r Lost RDM_f p k = tt
+read_abstract Mut_r Imm_r Imm_r Bot Mut_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r Bot Imm_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r Bot RO_f p k = absurd p
+read_abstract Mut_r Imm_r Imm_r Bot RDM_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r Mut Mut_f p k = tt
+read_abstract Imm_r Mut_r Mut_r Mut Imm_f p k = absurd k
+read_abstract Imm_r Mut_r Mut_r Mut RO_f p k = tt
+read_abstract Imm_r Mut_r Mut_r Mut RDM_f p k = tt
+read_abstract Imm_r Mut_r Mut_r Imm Mut_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r Imm Imm_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r Imm RO_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r Imm RDM_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r RO Mut_f p k = tt
+read_abstract Imm_r Mut_r Mut_r RO Imm_f p k = absurd k
+read_abstract Imm_r Mut_r Mut_r RO RO_f p k = tt
+read_abstract Imm_r Mut_r Mut_r RO RDM_f p k = tt
+read_abstract Imm_r Mut_r Mut_r RDM Mut_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r RDM Imm_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r RDM RO_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r RDM RDM_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r Lost Mut_f p k = tt
+read_abstract Imm_r Mut_r Mut_r Lost Imm_f p k = absurd k
+read_abstract Imm_r Mut_r Mut_r Lost RO_f p k = tt
+read_abstract Imm_r Mut_r Mut_r Lost RDM_f p k = tt
+read_abstract Imm_r Mut_r Mut_r Bot Mut_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r Bot Imm_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r Bot RO_f p k = absurd p
+read_abstract Imm_r Mut_r Mut_r Bot RDM_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r Mut Mut_f p k = absurd k
+read_abstract Imm_r Mut_r Imm_r Mut Imm_f p k = tt
+read_abstract Imm_r Mut_r Imm_r Mut RO_f p k = tt
+read_abstract Imm_r Mut_r Imm_r Mut RDM_f p k = absurd k
+read_abstract Imm_r Mut_r Imm_r Imm Mut_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r Imm Imm_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r Imm RO_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r Imm RDM_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r RO Mut_f p k = absurd k
+read_abstract Imm_r Mut_r Imm_r RO Imm_f p k = tt
+read_abstract Imm_r Mut_r Imm_r RO RO_f p k = tt
+read_abstract Imm_r Mut_r Imm_r RO RDM_f p k = absurd k
+read_abstract Imm_r Mut_r Imm_r RDM Mut_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r RDM Imm_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r RDM RO_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r RDM RDM_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r Lost Mut_f p k = absurd k
+read_abstract Imm_r Mut_r Imm_r Lost Imm_f p k = tt
+read_abstract Imm_r Mut_r Imm_r Lost RO_f p k = tt
+read_abstract Imm_r Mut_r Imm_r Lost RDM_f p k = absurd k
+read_abstract Imm_r Mut_r Imm_r Bot Mut_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r Bot Imm_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r Bot RO_f p k = absurd p
+read_abstract Imm_r Mut_r Imm_r Bot RDM_f p k = absurd p
+read_abstract Imm_r Imm_r Mut_r Mut Mut_f p k = absurd p
+read_abstract Imm_r Imm_r Mut_r Mut Imm_f p k = absurd p
+read_abstract Imm_r Imm_r Mut_r Mut RO_f p k = absurd p
+read_abstract Imm_r Imm_r Mut_r Mut RDM_f p k = absurd p
+read_abstract Imm_r Imm_r Mut_r Imm Mut_f p k = tt
+read_abstract Imm_r Imm_r Mut_r Imm Imm_f p k = absurd k
+read_abstract Imm_r Imm_r Mut_r Imm RO_f p k = tt
+read_abstract Imm_r Imm_r Mut_r Imm RDM_f p k = absurd k
+read_abstract Imm_r Imm_r Mut_r RO Mut_f p k = tt
+read_abstract Imm_r Imm_r Mut_r RO Imm_f p k = absurd k
+read_abstract Imm_r Imm_r Mut_r RO RO_f p k = tt
+read_abstract Imm_r Imm_r Mut_r RO RDM_f p k = absurd k
+read_abstract Imm_r Imm_r Mut_r RDM Mut_f p k = tt
+read_abstract Imm_r Imm_r Mut_r RDM Imm_f p k = absurd k
+read_abstract Imm_r Imm_r Mut_r RDM RO_f p k = tt
+read_abstract Imm_r Imm_r Mut_r RDM RDM_f p k = absurd k
+read_abstract Imm_r Imm_r Mut_r Lost Mut_f p k = tt
+read_abstract Imm_r Imm_r Mut_r Lost Imm_f p k = absurd k
+read_abstract Imm_r Imm_r Mut_r Lost RO_f p k = tt
+read_abstract Imm_r Imm_r Mut_r Lost RDM_f p k = absurd k
+read_abstract Imm_r Imm_r Mut_r Bot Mut_f p k = absurd p
+read_abstract Imm_r Imm_r Mut_r Bot Imm_f p k = absurd p
+read_abstract Imm_r Imm_r Mut_r Bot RO_f p k = absurd p
+read_abstract Imm_r Imm_r Mut_r Bot RDM_f p k = absurd p
+read_abstract Imm_r Imm_r Imm_r Mut Mut_f p k = absurd p
+read_abstract Imm_r Imm_r Imm_r Mut Imm_f p k = absurd p
+read_abstract Imm_r Imm_r Imm_r Mut RO_f p k = absurd p
+read_abstract Imm_r Imm_r Imm_r Mut RDM_f p k = absurd p
+read_abstract Imm_r Imm_r Imm_r Imm Mut_f p k = absurd k
+read_abstract Imm_r Imm_r Imm_r Imm Imm_f p k = tt
+read_abstract Imm_r Imm_r Imm_r Imm RO_f p k = tt
+read_abstract Imm_r Imm_r Imm_r Imm RDM_f p k = tt
+read_abstract Imm_r Imm_r Imm_r RO Mut_f p k = absurd k
+read_abstract Imm_r Imm_r Imm_r RO Imm_f p k = tt
+read_abstract Imm_r Imm_r Imm_r RO RO_f p k = tt
+read_abstract Imm_r Imm_r Imm_r RO RDM_f p k = tt
+read_abstract Imm_r Imm_r Imm_r RDM Mut_f p k = absurd k
+read_abstract Imm_r Imm_r Imm_r RDM Imm_f p k = tt
+read_abstract Imm_r Imm_r Imm_r RDM RO_f p k = tt
+read_abstract Imm_r Imm_r Imm_r RDM RDM_f p k = tt
+read_abstract Imm_r Imm_r Imm_r Lost Mut_f p k = absurd k
+read_abstract Imm_r Imm_r Imm_r Lost Imm_f p k = tt
+read_abstract Imm_r Imm_r Imm_r Lost RO_f p k = tt
+read_abstract Imm_r Imm_r Imm_r Lost RDM_f p k = tt
+read_abstract Imm_r Imm_r Imm_r Bot Mut_f p k = absurd p
+read_abstract Imm_r Imm_r Imm_r Bot Imm_f p k = absurd p
+read_abstract Imm_r Imm_r Imm_r Bot RO_f p k = absurd p
+read_abstract Imm_r Imm_r Imm_r Bot RDM_f p k = absurd p
+read_readonly : read_law vpa_mutability_stype_fld_readonly_state
+unfolding vpa_mutability_runtime vpa_mutability_rec_fld vpa_mutability_stype_fld_readonly_state
+read_readonly Mut_r Mut_r Mut_r Mut Mut_f p k = tt
+read_readonly Mut_r Mut_r Mut_r Mut Imm_f p k = absurd k
+read_readonly Mut_r Mut_r Mut_r Mut RO_f p k = tt
+read_readonly Mut_r Mut_r Mut_r Mut RDM_f p k = tt
+read_readonly Mut_r Mut_r Mut_r Imm Mut_f p k = absurd p
+read_readonly Mut_r Mut_r Mut_r Imm Imm_f p k = absurd p
+read_readonly Mut_r Mut_r Mut_r Imm RO_f p k = absurd p
+read_readonly Mut_r Mut_r Mut_r Imm RDM_f p k = absurd p
+read_readonly Mut_r Mut_r Mut_r RO Mut_f p k = tt
+read_readonly Mut_r Mut_r Mut_r RO Imm_f p k = absurd k
+read_readonly Mut_r Mut_r Mut_r RO RO_f p k = tt
+read_readonly Mut_r Mut_r Mut_r RO RDM_f p k = tt
+read_readonly Mut_r Mut_r Mut_r RDM Mut_f p k = tt
+read_readonly Mut_r Mut_r Mut_r RDM Imm_f p k = absurd k
+read_readonly Mut_r Mut_r Mut_r RDM RO_f p k = tt
+read_readonly Mut_r Mut_r Mut_r RDM RDM_f p k = tt
+read_readonly Mut_r Mut_r Mut_r Lost Mut_f p k = tt
+read_readonly Mut_r Mut_r Mut_r Lost Imm_f p k = absurd k
+read_readonly Mut_r Mut_r Mut_r Lost RO_f p k = tt
+read_readonly Mut_r Mut_r Mut_r Lost RDM_f p k = tt
+read_readonly Mut_r Mut_r Mut_r Bot Mut_f p k = absurd p
+read_readonly Mut_r Mut_r Mut_r Bot Imm_f p k = absurd p
+read_readonly Mut_r Mut_r Mut_r Bot RO_f p k = absurd p
+read_readonly Mut_r Mut_r Mut_r Bot RDM_f p k = absurd p
+read_readonly Mut_r Mut_r Imm_r Mut Mut_f p k = absurd k
+read_readonly Mut_r Mut_r Imm_r Mut Imm_f p k = tt
+read_readonly Mut_r Mut_r Imm_r Mut RO_f p k = tt
+read_readonly Mut_r Mut_r Imm_r Mut RDM_f p k = absurd k
+read_readonly Mut_r Mut_r Imm_r Imm Mut_f p k = absurd p
+read_readonly Mut_r Mut_r Imm_r Imm Imm_f p k = absurd p
+read_readonly Mut_r Mut_r Imm_r Imm RO_f p k = absurd p
+read_readonly Mut_r Mut_r Imm_r Imm RDM_f p k = absurd p
+read_readonly Mut_r Mut_r Imm_r RO Mut_f p k = absurd k
+read_readonly Mut_r Mut_r Imm_r RO Imm_f p k = tt
+read_readonly Mut_r Mut_r Imm_r RO RO_f p k = tt
+read_readonly Mut_r Mut_r Imm_r RO RDM_f p k = absurd k
+read_readonly Mut_r Mut_r Imm_r RDM Mut_f p k = absurd k
+read_readonly Mut_r Mut_r Imm_r RDM Imm_f p k = tt
+read_readonly Mut_r Mut_r Imm_r RDM RO_f p k = tt
+read_readonly Mut_r Mut_r Imm_r RDM RDM_f p k = absurd k
+read_readonly Mut_r Mut_r Imm_r Lost Mut_f p k = absurd k
+read_readonly Mut_r Mut_r Imm_r Lost Imm_f p k = tt
+read_readonly Mut_r Mut_r Imm_r Lost RO_f p k = tt
+read_readonly Mut_r Mut_r Imm_r Lost RDM_f p k = absurd k
+read_readonly Mut_r Mut_r Imm_r Bot Mut_f p k = absurd p
+read_readonly Mut_r Mut_r Imm_r Bot Imm_f p k = absurd p
+read_readonly Mut_r Mut_r Imm_r Bot RO_f p k = absurd p
+read_readonly Mut_r Mut_r Imm_r Bot RDM_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r Mut Mut_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r Mut Imm_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r Mut RO_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r Mut RDM_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r Imm Mut_f p k = tt
+read_readonly Mut_r Imm_r Mut_r Imm Imm_f p k = absurd k
+read_readonly Mut_r Imm_r Mut_r Imm RO_f p k = tt
+read_readonly Mut_r Imm_r Mut_r Imm RDM_f p k = absurd k
+read_readonly Mut_r Imm_r Mut_r RO Mut_f p k = tt
+read_readonly Mut_r Imm_r Mut_r RO Imm_f p k = absurd k
+read_readonly Mut_r Imm_r Mut_r RO RO_f p k = tt
+read_readonly Mut_r Imm_r Mut_r RO RDM_f p k = absurd k
+read_readonly Mut_r Imm_r Mut_r RDM Mut_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r RDM Imm_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r RDM RO_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r RDM RDM_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r Lost Mut_f p k = tt
+read_readonly Mut_r Imm_r Mut_r Lost Imm_f p k = absurd k
+read_readonly Mut_r Imm_r Mut_r Lost RO_f p k = tt
+read_readonly Mut_r Imm_r Mut_r Lost RDM_f p k = absurd k
+read_readonly Mut_r Imm_r Mut_r Bot Mut_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r Bot Imm_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r Bot RO_f p k = absurd p
+read_readonly Mut_r Imm_r Mut_r Bot RDM_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r Mut Mut_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r Mut Imm_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r Mut RO_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r Mut RDM_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r Imm Mut_f p k = absurd k
+read_readonly Mut_r Imm_r Imm_r Imm Imm_f p k = tt
+read_readonly Mut_r Imm_r Imm_r Imm RO_f p k = tt
+read_readonly Mut_r Imm_r Imm_r Imm RDM_f p k = tt
+read_readonly Mut_r Imm_r Imm_r RO Mut_f p k = absurd k
+read_readonly Mut_r Imm_r Imm_r RO Imm_f p k = tt
+read_readonly Mut_r Imm_r Imm_r RO RO_f p k = tt
+read_readonly Mut_r Imm_r Imm_r RO RDM_f p k = tt
+read_readonly Mut_r Imm_r Imm_r RDM Mut_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r RDM Imm_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r RDM RO_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r RDM RDM_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r Lost Mut_f p k = absurd k
+read_readonly Mut_r Imm_r Imm_r Lost Imm_f p k = tt
+read_readonly Mut_r Imm_r Imm_r Lost RO_f p k = tt
+read_readonly Mut_r Imm_r Imm_r Lost RDM_f p k = tt
+read_readonly Mut_r Imm_r Imm_r Bot Mut_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r Bot Imm_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r Bot RO_f p k = absurd p
+read_readonly Mut_r Imm_r Imm_r Bot RDM_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r Mut Mut_f p k = tt
+read_readonly Imm_r Mut_r Mut_r Mut Imm_f p k = absurd k
+read_readonly Imm_r Mut_r Mut_r Mut RO_f p k = tt
+read_readonly Imm_r Mut_r Mut_r Mut RDM_f p k = tt
+read_readonly Imm_r Mut_r Mut_r Imm Mut_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r Imm Imm_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r Imm RO_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r Imm RDM_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r RO Mut_f p k = tt
+read_readonly Imm_r Mut_r Mut_r RO Imm_f p k = absurd k
+read_readonly Imm_r Mut_r Mut_r RO RO_f p k = tt
+read_readonly Imm_r Mut_r Mut_r RO RDM_f p k = tt
+read_readonly Imm_r Mut_r Mut_r RDM Mut_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r RDM Imm_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r RDM RO_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r RDM RDM_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r Lost Mut_f p k = tt
+read_readonly Imm_r Mut_r Mut_r Lost Imm_f p k = absurd k
+read_readonly Imm_r Mut_r Mut_r Lost RO_f p k = tt
+read_readonly Imm_r Mut_r Mut_r Lost RDM_f p k = tt
+read_readonly Imm_r Mut_r Mut_r Bot Mut_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r Bot Imm_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r Bot RO_f p k = absurd p
+read_readonly Imm_r Mut_r Mut_r Bot RDM_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r Mut Mut_f p k = absurd k
+read_readonly Imm_r Mut_r Imm_r Mut Imm_f p k = tt
+read_readonly Imm_r Mut_r Imm_r Mut RO_f p k = tt
+read_readonly Imm_r Mut_r Imm_r Mut RDM_f p k = absurd k
+read_readonly Imm_r Mut_r Imm_r Imm Mut_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r Imm Imm_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r Imm RO_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r Imm RDM_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r RO Mut_f p k = absurd k
+read_readonly Imm_r Mut_r Imm_r RO Imm_f p k = tt
+read_readonly Imm_r Mut_r Imm_r RO RO_f p k = tt
+read_readonly Imm_r Mut_r Imm_r RO RDM_f p k = absurd k
+read_readonly Imm_r Mut_r Imm_r RDM Mut_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r RDM Imm_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r RDM RO_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r RDM RDM_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r Lost Mut_f p k = absurd k
+read_readonly Imm_r Mut_r Imm_r Lost Imm_f p k = tt
+read_readonly Imm_r Mut_r Imm_r Lost RO_f p k = tt
+read_readonly Imm_r Mut_r Imm_r Lost RDM_f p k = absurd k
+read_readonly Imm_r Mut_r Imm_r Bot Mut_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r Bot Imm_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r Bot RO_f p k = absurd p
+read_readonly Imm_r Mut_r Imm_r Bot RDM_f p k = absurd p
+read_readonly Imm_r Imm_r Mut_r Mut Mut_f p k = absurd p
+read_readonly Imm_r Imm_r Mut_r Mut Imm_f p k = absurd p
+read_readonly Imm_r Imm_r Mut_r Mut RO_f p k = absurd p
+read_readonly Imm_r Imm_r Mut_r Mut RDM_f p k = absurd p
+read_readonly Imm_r Imm_r Mut_r Imm Mut_f p k = tt
+read_readonly Imm_r Imm_r Mut_r Imm Imm_f p k = absurd k
+read_readonly Imm_r Imm_r Mut_r Imm RO_f p k = tt
+read_readonly Imm_r Imm_r Mut_r Imm RDM_f p k = absurd k
+read_readonly Imm_r Imm_r Mut_r RO Mut_f p k = tt
+read_readonly Imm_r Imm_r Mut_r RO Imm_f p k = absurd k
+read_readonly Imm_r Imm_r Mut_r RO RO_f p k = tt
+read_readonly Imm_r Imm_r Mut_r RO RDM_f p k = absurd k
+read_readonly Imm_r Imm_r Mut_r RDM Mut_f p k = tt
+read_readonly Imm_r Imm_r Mut_r RDM Imm_f p k = absurd k
+read_readonly Imm_r Imm_r Mut_r RDM RO_f p k = tt
+read_readonly Imm_r Imm_r Mut_r RDM RDM_f p k = absurd k
+read_readonly Imm_r Imm_r Mut_r Lost Mut_f p k = tt
+read_readonly Imm_r Imm_r Mut_r Lost Imm_f p k = absurd k
+read_readonly Imm_r Imm_r Mut_r Lost RO_f p k = tt
+read_readonly Imm_r Imm_r Mut_r Lost RDM_f p k = absurd k
+read_readonly Imm_r Imm_r Mut_r Bot Mut_f p k = absurd p
+read_readonly Imm_r Imm_r Mut_r Bot Imm_f p k = absurd p
+read_readonly Imm_r Imm_r Mut_r Bot RO_f p k = absurd p
+read_readonly Imm_r Imm_r Mut_r Bot RDM_f p k = absurd p
+read_readonly Imm_r Imm_r Imm_r Mut Mut_f p k = absurd p
+read_readonly Imm_r Imm_r Imm_r Mut Imm_f p k = absurd p
+read_readonly Imm_r Imm_r Imm_r Mut RO_f p k = absurd p
+read_readonly Imm_r Imm_r Imm_r Mut RDM_f p k = absurd p
+read_readonly Imm_r Imm_r Imm_r Imm Mut_f p k = absurd k
+read_readonly Imm_r Imm_r Imm_r Imm Imm_f p k = tt
+read_readonly Imm_r Imm_r Imm_r Imm RO_f p k = tt
+read_readonly Imm_r Imm_r Imm_r Imm RDM_f p k = tt
+read_readonly Imm_r Imm_r Imm_r RO Mut_f p k = absurd k
+read_readonly Imm_r Imm_r Imm_r RO Imm_f p k = tt
+read_readonly Imm_r Imm_r Imm_r RO RO_f p k = tt
+read_readonly Imm_r Imm_r Imm_r RO RDM_f p k = tt
+read_readonly Imm_r Imm_r Imm_r RDM Mut_f p k = absurd k
+read_readonly Imm_r Imm_r Imm_r RDM Imm_f p k = tt
+read_readonly Imm_r Imm_r Imm_r RDM RO_f p k = tt
+read_readonly Imm_r Imm_r Imm_r RDM RDM_f p k = tt
+read_readonly Imm_r Imm_r Imm_r Lost Mut_f p k = absurd k
+read_readonly Imm_r Imm_r Imm_r Lost Imm_f p k = tt
+read_readonly Imm_r Imm_r Imm_r Lost RO_f p k = tt
+read_readonly Imm_r Imm_r Imm_r Lost RDM_f p k = tt
+read_readonly Imm_r Imm_r Imm_r Bot Mut_f p k = absurd p
+read_readonly Imm_r Imm_r Imm_r Bot Imm_f p k = absurd p
+read_readonly Imm_r Imm_r Imm_r Bot RO_f p k = absurd p
+read_readonly Imm_r Imm_r Imm_r Bot RDM_f p k = absurd p
+
+pub corr : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {l : Loc} {ctx : q_r} {x : var} {T : qualified_type} {v : value} →
+  get_this_var_mapping r.vars ≡ some l → r_muttype h l ≡ some ctx → wf_r_config CT Γ r h →
+  static_getType Γ x ≡ some T → runtime_getVal r x ≡ some v → typed_value CT h T ctx v
+corr {CT} {Γ} {r} {h} {l} {ctx} {x} {T} {v} a1 b w s p =
+  let result = w.5 l ctx a1 b x (static_getType_dom x T Γ s) T s in rw p at result
+
+read_value : (adapt : q → q_f → q) → read_law adapt → (CT : class_table) (h : heap) (T : qualified_type) (ctx qr : q_r)
+  (fd : field_def) (v : value) → qualifier_typable_context qr T.sqtype ctx → wf_field_value CT h qr v fd →
+  typed_value CT h (Build_qualified_type (adapt T.sqtype fd.ftype.mutability) fd.ftype.f_base_type) ctx v
+read_value adapt law CT h T ctx qr fd Null_a p k = tt
+read_value adapt law CT h T ctx qr fd (Iot i) p k =
+  aux (runtime_getObj h i) k
+  where
+    aux : (z : Option Obj) → (elim z [ none ↦ ⊥ | some o ↦
+      (t : runtime_type) × (r_type h i ≡ some t) × base_subtype CT t.rctype fd.ftype.f_base_type ×
+      qualifier_typable_heap t.rqtype (vpa_mutability_rec_fld qr fd.ftype.mutability) ]) →
+      typed_at CT (Build_qualified_type (adapt T.sqtype fd.ftype.mutability) fd.ftype.f_base_type) ctx (r_type h i)
+    aux none w = absurd w
+    aux (some o) w = rw w.1 (w.2, law ctx qr w.0.rqtype T.sqtype fd.ftype.mutability p w.3)
+
+read_field : (adapt : q → q_f → q) → read_law adapt → {CT : class_table} {h : heap} {T : qualified_type} {ctx : q_r}
+  {fd : field_def} {i f : Loc} {o : Obj} {v : value} →
+  wf_heap CT h → wf_r_typable CT h i T ctx → FieldLookup CT T.sctype f fd →
+  runtime_getObj h i ≡ some o → getVal o.fields_map f ≡ some v →
+  typed_value CT h (Build_qualified_type (adapt T.sqtype fd.ftype.mutability) fd.ftype.f_base_type) ctx v
+read_field adapt law {CT} {h} {T} {ctx} {fd} {i} {f} {o} {v} wh wr look obj val =
+  let rt : r_type h i ≡ some o.rt_type = rw obj refl in
+  let typed = subst (typed_at CT T ctx) rt wr in
+  let wo = wh i (runtime_getObj_dom i o h obj) in
+  let data1 = rw obj at wo in
+  let inherited = field_inheritance_subtyping typed.0 look in
+  read_value adapt law CT h T ctx o.rt_type.rqtype fd v typed.1
+    (Forall2_nth_error (wf_field_value CT h o.rt_type.rqtype) f v fd data1.4 val (field_index data1.2 inherited))
+  where
+    field_index : {fs : List field_def} → CollectFields CT o.rt_type.rctype fs → FieldLookup CT o.rt_type.rctype f fd → gget fs f ≡ some fd
+    field_index cf (FL_Found cf2 p) = rw (collect_fields_deterministic_rel cf cf2) p
+
+pub expr_eval_preservation : {CT : class_table} {Γ : s_env} {mt : method_scope} {r r' : r_env} {h h' : heap}
+  {e : expr} {v : value} {T : qualified_type} {l : Loc} {ctx : q_r} →
+  get_this_var_mapping r.vars ≡ some l → r_muttype h l ≡ some ctx → wf_r_config CT Γ r h →
+  expr_has_type CT Γ mt e T → eval_expr CT r h e v OK r' h' → typed_value CT h T ctx v
+expr_eval_preservation p q1 w (ET_Null a1 b) EBS_Null = tt
+expr_eval_preservation p q1 w (ET_Var a1 s) (EBS_Val k) = corr p q1 w s k
+expr_eval_preservation p q1 w (ET_Field_abstract_state {T = U} a1 s d m) (EBS_Field k o f) =
+  read_field vpa_mutability_stype_fld_abstract_state read_abstract {T = U} w.1 (corr p q1 w s k) d o f
+expr_eval_preservation p q1 w (ET_Field_readonly_state {T = U} a1 s d m) (EBS_Field k o f) =
+  read_field vpa_mutability_stype_fld_readonly_state read_readonly {T = U} w.1 (corr p q1 w s k) d o f
+
+uncons_map : {A : Type 0} (x : Option A) (xs : Option (List A)) (ys : List A) → mapM_cons x xs ≡ some ys →
+  (v : A) × (vs : List A) × (x ≡ some v) × (xs ≡ some vs) × (ys ≡ v ∷ vs)
+uncons_map none xs ys p = absurd cc
+uncons_map (some v) none ys p = absurd cc
+uncons_map (some v) (some vs) ys p = (v, vs, refl, refl, sym (some_inj.0 p))
+
+pub runtime_lookup_list_preserves_typing : (CT : class_table) (Γ : s_env) (r : r_env) (h : heap) (xs : List var)
+  (vs : List value) (ts : s_env) (l : Loc) (ctx : q_r) →
+  get_this_var_mapping r.vars ≡ some l → r_muttype h l ≡ some ctx → wf_r_config CT Γ r h →
+  static_getType_list Γ xs ≡ some ts → runtime_lookup_list r xs ≡ some vs →
+  Forall2 (λ v T. typed_value CT h T ctx v) vs ts
+runtime_lookup_list_preserves_typing CT Γ r h [] vs ts l ctx p k w s u = rw (← some_inj.0 u, ← some_inj.0 s) Forall2_nil
+runtime_lookup_list_preserves_typing CT Γ r h (x ∷ xs) vs ts l ctx p k w s u =
+  let tv = uncons_map (static_getType Γ x) (static_getType_list Γ xs) ts s in
+  let rv = uncons_map (runtime_getVal r x) (runtime_lookup_list r xs) vs u in
+  rw (rv.4, tv.4) (Forall2_cons (corr p k w tv.2 rv.2)
+    (runtime_lookup_list_preserves_typing CT Γ r h xs rv.1 tv.1 l ctx p k w tv.3 rv.3))
+
+pub runtime_lookup_list_preserves_wf_values : (CT : class_table) (r : r_env) (h : heap) (xs : List var) (vs : List value) →
+  wf_renv CT r h → runtime_lookup_list r xs ≡ some vs → Forall (live h) vs
+runtime_lookup_list_preserves_wf_values CT r h [] vs w u = rw (← some_inj.0 u) Forall_nil
+runtime_lookup_list_preserves_wf_values CT r h (x ∷ xs) vs w u =
+  let rv = uncons_map (runtime_getVal r x) (runtime_lookup_list r xs) vs u in
+  rw rv.4 (Forall_cons (Forall_nth_error (live h) x rv.0 w.2 rv.2)
+    (runtime_lookup_list_preserves_wf_values CT r h xs rv.1 w rv.3))
+
+abbrev has_type_at : heap → Loc → runtime_type → Type 0
+has_type_at h i C = (vs : List value) × (runtime_getObj h i ≡ some (record { rt_type = C; fields_map = vs }))
+write_preserves : (h : heap) (i j f : Loc) (v : value) (o : Obj) (C : runtime_type) →
+  runtime_getObj h j ≡ some o → has_type_at h i C → has_type_at (update_field h j f v) i C
+write_preserves h i j f v o C p w = rw p (aux (ℕ_discrete j i))
+  where
+    aux : Dec (j ≡ i) → has_type_at (write_at h j f v (some o)) i C
+    aux (yes eq) =
+      let same : o.rt_type ≡ C = cc (eq, w.1, p) in
+      let hit = update_same j (set_fields_map o (update f v o.fields_map)) h (runtime_getObj_dom j o h p) in
+      (update f v o.fields_map, rw (← eq, ← same) hit)
+    aux (no neq) = (w.0, rw (update_diff j i (set_fields_map o (update f v o.fields_map)) h neq) w.1)
+
+preserve_type : {CT : class_table} {r r' : r_env} {h h' : heap} {s : stmt} {res : eval_result} →
+  (i : Loc) (C : runtime_type) → eval_stmt CT r h s res r' h' → has_type_at h i C → has_type_at h' i C
+preserve_type i C SBS_Skip w = w
+preserve_type i C (SBS_Local p) w = w
+preserve_type i C (SBS_Assign p k) w = w
+preserve_type i C (SBS_Assign_NPE p k) w = w
+preserve_type i C (SBS_FldWrite_NPE p) w = w
+preserve_type {h = h} i C (SBS_FldWrite {f = f} {i = j} {o = o} {w = v} p k t d y a1) w = write_preserves h i j f v o C k w
+preserve_type i C (SBS_FldWrite_MUTATIONEXP p k t d y a1) w = w
+preserve_type {h = h} i C (SBS_New {c = c} {qc = qc} {ctx = ctx} {vs = vs} p k t) w =
+  let o : Obj = record { rt_type = record { rqtype = vpa_mutability_object_creation ctx qc; rctype = c }; fields_map = vs } in
+  (w.0, rw (heap_extension_preserves_objects h o i (runtime_getObj_dom i (record { rt_type = C; fields_map = w.0 }) h w.1)) w.1)
+preserve_type i C (SBS_Call_NPE p) w = w
+preserve_type i C (SBS_Call a1 b c d e f) w = preserve_type i C e w
+preserve_type i C (SBS_Call_NPE_Body a1 b c d e) w = preserve_type i C e w
+preserve_type i C (SBS_Call_MUTATIONEXP_Body a1 b c d e) w = preserve_type i C e w
+preserve_type i C (SBS_Seq p k) w = preserve_type i C k (preserve_type i C p w)
+preserve_type i C (SBS_Seq_NPE_first p) w = preserve_type i C p w
+preserve_type i C (SBS_Seq_NPE_second p k) w = preserve_type i C k (preserve_type i C p w)
+preserve_type i C (SBS_Seq_MUTATIONEXP_first p) w = preserve_type i C p w
+preserve_type i C (SBS_Seq_MUTATIONEXP_second p k) w = preserve_type i C k (preserve_type i C p w)
+
+pub runtime_preserves_r_type_heap : {CT : class_table} {r r' : r_env} {h h' : heap} {s : stmt} {res : eval_result}
+  (i : Loc) (C : runtime_type) (vs : List value) →
+  runtime_getObj h i ≡ some (record { rt_type = C; fields_map = vs }) → eval_stmt CT r h s res r' h' →
+  (ws : List value) × (runtime_getObj h' i ≡ some (record { rt_type = C; fields_map = ws }))
+runtime_preserves_r_type_heap i C vs p k = preserve_type i C k (vs, p)
+
+abbrev pub member : {A : Type 0} → A → List A → Type 0
+member x [] = ⊥
+member x (y ∷ ys) = (y ≡ x) ⊎ member x ys
+pub find_in_list_dec : {A : Type 0} (P : A → Type 0) → ((x : A) → Dec (P x)) → (xs : List A) →
+  ((x : A) × member x xs × P x) ⊎ ((x : A) → member x xs → P x → ⊥)
+find_in_list_dec P dec [] = inr (λ x m p. absurd m)
+find_in_list_dec P dec (x ∷ xs) = elim (dec x) [
+  yes p ↦ inl (x, inl refl, p)
+  | no np ↦ elim (find_in_list_dec P dec xs) [
+    inl w ↦ inl (w.0, inr w.1, w.2)
+    | inr n ↦ inr (λ y m py. elim m [ inl eq ↦ np (subst P (sym eq) py) | inr k ↦ n y k py ]) ] ]

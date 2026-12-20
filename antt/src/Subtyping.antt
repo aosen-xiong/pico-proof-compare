@@ -1,0 +1,97 @@
+-- Port of pico-rocq/Subtyping.v. Inductive derivations are retained as Type 0
+-- evidence rather than erased Rocq Prop inhabitants.
+from pico.Syntax use method_scope, AbstractState, ConcreteState, ReadonlyState, TransitiveState, strict_assignability_method_scope, readonly_state_method_scope, q, RO, Lost, Bot, class_name, class_table, class_def, qualified_type
+from Prim.Native.Nat use ℕ, suc, zero, ◌<◌
+from std.Path use refl, ◌≡◌
+from std.Logic use inl, inr, ◌≢◌
+from std.Option use Option, none, some
+from std.List use List, [], ◌∷◌
+from native.List use length
+
+pub data method_scope_subtype : method_scope → method_scope → Type 0 where
+  method_subtyping_refl : {mt : method_scope} → method_scope_subtype mt mt
+  method_cs_as : method_scope_subtype ConcreteState AbstractState
+  method_rs_as : method_scope_subtype ReadonlyState AbstractState
+  method_ts_as : method_scope_subtype TransitiveState AbstractState
+  method_ts_cs : method_scope_subtype TransitiveState ConcreteState
+  method_ts_rs : method_scope_subtype TransitiveState ReadonlyState
+
+pub concrete_assignability_submethod : {callee caller : method_scope} →
+  strict_assignability_method_scope caller → method_scope_subtype callee caller →
+  strict_assignability_method_scope callee
+concrete_assignability_submethod h method_subtyping_refl = h
+concrete_assignability_submethod h method_cs_as = elim h [ inl p ↦ absurd cc | inr p ↦ absurd cc ]
+concrete_assignability_submethod h method_rs_as = elim h [ inl p ↦ absurd cc | inr p ↦ absurd cc ]
+concrete_assignability_submethod h method_ts_as = inr refl
+concrete_assignability_submethod h method_ts_cs = inr refl
+concrete_assignability_submethod h method_ts_rs = inr refl
+
+pub readonly_state_submethod : {callee caller : method_scope} →
+  readonly_state_method_scope caller → method_scope_subtype callee caller →
+  readonly_state_method_scope callee
+readonly_state_submethod h method_subtyping_refl = h
+readonly_state_submethod h method_cs_as = elim h [ inl p ↦ absurd cc | inr p ↦ absurd cc ]
+readonly_state_submethod h method_rs_as = inl refl
+readonly_state_submethod h method_ts_as = inr refl
+readonly_state_submethod h method_ts_cs = inr refl
+readonly_state_submethod h method_ts_rs = inr refl
+
+pub data q_subtype : q → q → Type 0 where
+  q_refl : {q1 : q} → q1 ≢ Lost → q_subtype q1 q1
+  q_rd : {q1 : q} → q_subtype q1 RO
+  q_bot : {q1 : q} → q_subtype Bot q1
+
+pub lost_subtype_refl : q_subtype Lost Lost → ⊥
+lost_subtype_refl (q_refl h) = h refl
+
+pub q_subtype_trans : {μ1 μ2 μ3 : q} →
+  q_subtype μ1 μ2 → q_subtype μ2 μ3 → q_subtype μ1 μ3
+q_subtype_trans (q_refl h) y = y
+q_subtype_trans q_bot y = q_bot
+q_subtype_trans q_rd (q_refl h) = q_rd
+q_subtype_trans q_rd q_rd = q_rd
+
+-- gget from Helpers.v; dom is List.length in Notations.v.
+abbrev pub gget : {X : Type 0} → List X → ℕ → Option X
+gget [] n = none
+gget (x ∷ xs) zero = some x
+gget (x ∷ xs) (suc n) = gget xs n
+
+abbrev pub find_class : class_table → class_name → Option class_def
+find_class = gget
+
+abbrev pub parent_lookup : class_table → class_name → Option class_name
+parent_lookup CT C = elim (find_class CT C) [ none ↦ none | some d ↦ d.signature.super ]
+
+pub data base_subtype (CT : class_table) : class_name → class_name → Type 0 where
+  base_refl : {C : class_name} → C < length CT → base_subtype CT C C
+  base_trans : {C D E : class_name} → base_subtype CT C D → base_subtype CT D E → base_subtype CT C E
+  base_extends : {C D : class_name} → C < length CT → D < length CT →
+    parent_lookup CT C ≡ some D → base_subtype CT C D
+
+pub data qualified_type_subtype (CT : class_table) : qualified_type → qualified_type → Type 0 where
+  qtype_sub : {qt1 qt2 : qualified_type} → qt1.sctype < length CT → qt2.sctype < length CT →
+    q_subtype qt1.sqtype qt2.sqtype → base_subtype CT qt1.sctype qt2.sctype → qualified_type_subtype CT qt1 qt2
+  qtype_trans : {qt1 qt2 qt3 : qualified_type} →
+    qualified_type_subtype CT qt1 qt2 → qualified_type_subtype CT qt2 qt3 → qualified_type_subtype CT qt1 qt3
+  qtype_refl : {qt : qualified_type} → qt.sctype < length CT → qt.sqtype ≢ Lost → qualified_type_subtype CT qt qt
+
+pub qualified_type_subtype_base_subtype : {CT : class_table} {qt1 qt2 : qualified_type} →
+  qualified_type_subtype CT qt1 qt2 → base_subtype CT qt1.sctype qt2.sctype
+qualified_type_subtype_base_subtype (qtype_sub d1 d2 qs bs) = bs
+qualified_type_subtype_base_subtype (qtype_trans p s) =
+  base_trans (qualified_type_subtype_base_subtype p) (qualified_type_subtype_base_subtype s)
+qualified_type_subtype_base_subtype (qtype_refl d h) = base_refl d
+
+pub qualified_type_subtype_q_subtype : {CT : class_table} {qt1 qt2 : qualified_type} →
+  qualified_type_subtype CT qt1 qt2 → q_subtype qt1.sqtype qt2.sqtype
+qualified_type_subtype_q_subtype (qtype_sub d1 d2 qs bs) = qs
+qualified_type_subtype_q_subtype (qtype_trans p s) =
+  q_subtype_trans (qualified_type_subtype_q_subtype p) (qualified_type_subtype_q_subtype s)
+qualified_type_subtype_q_subtype (qtype_refl d h) = q_refl h
+
+pub base_subtype_domain : {CT : class_table} {C D : class_name} →
+  base_subtype CT C D → (C < length CT) × (D < length CT)
+base_subtype_domain (base_refl d) = (d, d)
+base_subtype_domain (base_extends dc dd par) = (dc, dd)
+base_subtype_domain (base_trans p s) = ((base_subtype_domain p).0, (base_subtype_domain s).1)
