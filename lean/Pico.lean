@@ -1,3 +1,7 @@
 import Pico.WFNOMutationEXP
 import Pico.ConcreteStatePreservation
 import Pico.TransitiveStatePreservation
+import Pico.ExecutionConfinement
+import Pico.SemanticsRegression
+import Pico.ObjectCreationExamples
+import Pico.WellformednessRegression

@@ -2,7 +2,7 @@
 
 This repository compares mechanizations of the same PICO calculus. Start with [qualifier subtyping](spec/qualifiers.md). Track the statement of each result separately from whether the local checker has verified it.
 
-| Directory | System | Initial contents |
+| Directory | System | Status |
 |---|---|---|
 | rocq | Rocq | Reference snapshot of [pico-rocq](https://github.com/aosen-xiong/pico-rocq/tree/5a085ce10194284053ba4051672b9d0f9117600d) |
 | antt | Rattle / AnTT | Partial port with checked typing, evaluation, and dispatch. See [coverage](antt/NEXT-STAGE.md). |
@@ -14,4 +14,7 @@ This repository compares mechanizations of the same PICO calculus. Start with [q
 
 Run `make compare` to compare 212 viewpoint adaptation cases between Rocq and AnTT using Python 3. Run `make antt` for a fresh dual-kernel audit with the matching checker installed per [AnTT instructions](antt/README.md). Checker binaries are excluded from Git. The Rocq snapshot includes its original build instructions and license.
 
-The next milestones are qualifier transitivity, viewpoint adaptation, expression preservation, statement preservation, mutation safety and the four state guarantees. Shared names alone cannot establish cross-system equivalence.
+Run `make lean` to verify the five Lean milestones. See [progress](PROGRESS.md)
+for coverage, [proof engineering notes](benchmarks/engineering-notes.md)
+for representation choices, and [results](benchmarks/results.csv) for
+per-module measurements.

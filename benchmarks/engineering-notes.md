@@ -127,3 +127,30 @@ The slot proof protects all pre-existing locations with labels different
 from the mutable label. At the outermost safe call it covers every old
 location, so the public statements retain their original reachability
 hypothesis even though the stronger internal argument does not need it.
+
+## Additional checks and measurement limits
+
+Execution confinement uses the domain lemma from FrameColors and induction
+over all evaluation outcomes. The examples include a well-formed runtime
+witness, both accepted and rejected overrides, allocation, NPE and mutation
+exceptions. A shared constructor lemma covers all three instantiations.
+The comparison script reads the AnTT table and asks both native verifiers
+to prove each equation by reduction. It does not run the AnTT kernel.
+
+The Rocq measurement script uses the native dependency graph because
+_RocqProject lists files out of build order. It compiles a temporary copy
+twice and records the second pass. All 20 public results were closed under
+the global context. Other Rocq results have no individual assumption audit.
+The Rocq trust base includes its kernel, Stdlib and the imported tactic
+libraries. Rosters of axioms are audited independently in each system.
+
+LOC is an approximation. Rocq counts nonempty source lines after comment
+and import removal. Lines from Proof or Proof using through Qed or Defined
+count as proof. Other commands, including Ltac outside proofs, count as
+specification. Exclude LibTactics and Tactics from calculus LOC totals.
+Lean decision procedures are definitions for LOC and also counted as
+results. Mapped counts correspond to inventory rows with Lean names.
+The auxiliary column counts the remaining named results on each side,
+including system-specific public results. Use the engineering log to
+interpret those differences. RSS is per verifier process. Neither single
+warm observations nor cumulative LOC establish relative prover speed.
