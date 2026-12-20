@@ -154,3 +154,22 @@ The auxiliary column counts the remaining named results on each side,
 including system-specific public results. Use the engineering log to
 interpret those differences. RSS is per verifier process. Neither single
 warm observations nor cumulative LOC establish relative prover speed.
+
+## Dafny foundations
+
+The Dafny port uses immutable algebraic datatypes and sequences. Lookups return
+an option and out-of-range updates preserve the entire sequence. Forall uses
+membership and Forall2 uses equal lengths and indexwise correspondence.
+Qualifier and scope subtyping are finite predicates. Base subtyping uses an
+existential finite path of parent edges with both endpoints in range. Empty
+paths witness reflexivity and concatenation gives transitivity, including on
+cyclic tables. The direct qualified rule already contains the reflexive and
+transitive cases, as witnessed by qtype_refl and qtype_trans.
+
+Dafny 4.11.0 uses its default Boogie/Z3 backend. No proof axioms were added.
+Run the complete verifier before per-file position filters. The measured
+process resolves all sources and verifies one file. Peak RSS covers the
+Dafny process, not concurrent solver memory. Empty lemma bodies invoke SMT
+verification of their postconditions. Verification batch counts include
+well-formedness checks and can differ from lemma counts. The finite table
+test reads the same 212 equations as the Lean/Rocq comparison.

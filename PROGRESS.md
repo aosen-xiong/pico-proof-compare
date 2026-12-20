@@ -53,5 +53,7 @@ The 212 concrete adaptation equations are reduced by both native kernels.
 
 ## Other systems
 
-The existing AnTT, Agda, Isabelle/HOL and Dafny work remains separate.
+Dafny 4.11.0 verified all 46 foundation results and 212 adaptation equations.
+Run `make dafny` or `python3 benchmarks/check-dafny.py` for the measured audit.
+The existing AnTT, Agda and Isabelle/HOL work remains separate.
 F* is scheduled after the other six systems. Its verifier was absent from PATH.

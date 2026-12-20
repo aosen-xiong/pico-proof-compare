@@ -9,7 +9,7 @@ This repository compares mechanizations of the same PICO calculus. Start with [q
 | lean | Lean 4 | See [progress](PROGRESS.md) |
 | agda | Agda | Unchecked starter proof |
 | isabelle | Isabelle/HOL | Unchecked starter proof |
-| dafny | Dafny | Unchecked starter proof |
+| dafny | Dafny | See [progress](PROGRESS.md) |
 | fstar | F* | Scheduled after the other six systems |
 
 Run `make compare` to compare 212 viewpoint adaptation cases between Rocq and AnTT using Python 3. Run `make antt` for a fresh dual-kernel audit with the matching checker installed per [AnTT instructions](antt/README.md). Checker binaries are excluded from Git. The Rocq snapshot includes its original build instructions and license.

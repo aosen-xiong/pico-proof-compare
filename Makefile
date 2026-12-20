@@ -12,4 +12,4 @@ agda:
 isabelle:
 	isabelle build -D isabelle
 dafny:
-	dafny verify dafny/Qualifiers.dfy
+	dafny verify dafny/*.dfy
