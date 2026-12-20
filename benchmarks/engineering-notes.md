@@ -92,3 +92,10 @@ return variable from the callee's postcondition and applies signature
 refinement before updating the destination. Mutation safety uses successful
 preservation only for a completed first statement. No normal-result
 assumption is made for the failing call body.
+
+## Immutable objects
+
+Factor the protected field condition out of the shallow theorem. The
+induction returns final-object existence directly. Dynamic scope subtyping
+propagates strict assignability into nested calls. The AbstractState and
+ConcreteState public statements share the same immutable reachability proof.
