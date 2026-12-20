@@ -58,7 +58,7 @@ for path in paths:
         else:
             spec += 1
     start = time.monotonic()
-    pid = os.posix_spawn(exe,cmd+['--filter-position='+path.name],os.environ)
+    pid = os.posix_spawn(exe,cmd+['--filter-position='+str(path)],os.environ)
     _,status,usage = os.wait4(pid,0)
     assert status==0
     data.append(['Dafny',version,platform.machine(),path.stem,hashlib.sha256(src.encode()).hexdigest(),

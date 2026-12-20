@@ -60,16 +60,14 @@ Rocq,"The Rocq Prover, version 9.1.0",arm64,ProtectedFieldPreservation,9f792ffa4
 Rocq,"The Rocq Prover, version 9.1.0",arm64,ReadonlyNoMutation,34d355422cde1cde76f7f3c3e5154951c78c096c0e6782c5d533a93f7494ced7,17,12,0,1,0,0.274,394526720,not individually audited
 Rocq,"The Rocq Prover, version 9.1.0",arm64,ReadonlyStatePreservation,8ebe0918c29b93b4f40c38bc40707eebc83534eca80a07be2fe7ab83b615cd17,112,338,1,7,0,1.102,469270528,2 public closed
 Rocq,"The Rocq Prover, version 9.1.0",arm64,TransitiveStatePreservation,c2e1f9a95eeeff134036f926502cbae3d57060e49121895268718fe68fe5d9ee,45,51,0,3,0,0.313,442400768,1 public closed
-Dafny,4.11.0,arm64,AbstractStatePreservation,8425b989f99fda78dcc7b26e3107fba8a3bf05329124e21f9b1dd9d6f9236a35,53,73,2,5,4,3.48,274202624,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Bigstep,b86bb512ffc19d1646969e4d04ea35a127c9e24756d836f6d154fdd6fb0a5d7b,217,118,30,20,7,3.357,228147200,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,ConcreteStatePreservation,11b7b0c9be5fa44019f3f2d750200b9611e020246e6b7ed94ea94e85d11e0b2e,7,4,0,1,0,1.864,176340992,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Helpers,a9204e5e61f3596051735c7bd4eab47ce3f77eb04a196a219db055ce82692f4e,130,42,15,32,0,1.684,170426368,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Preservation,79f62efc6ac51e382bd1a3b5136994e9864b66a1d7a4c2f764d137d2ec60c79a,75,110,0,6,5,6.568,337821696,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Properties,86062e3786e326308b4affd18f3f4233aff474bad4002252002a7e41163aa13f,311,366,3,57,21,7.878,306823168,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Qualifiers,fe3e4d7839f05e4bd816176f599b9dda0cc6840febef68da4f89bdc9b6e66ffd,7,3,2,0,1,1.331,146325504,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Reachability,e092613a769f39ec85e0266de5230da05c077c40c2badf8cd5a9308fbb4b83bc,102,111,13,16,2,2.015,177602560,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Subtyping,159063ba5b6428308c3426911fd838a6a54257b8ec09a838b2c9e5e159b07e33,58,25,5,7,6,1.485,163741696,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Syntax,ba2e12bec5388afd467b1c03f58ff8524e920f8345476311288de8996d34ec6a,41,0,37,0,0,1.128,139984896,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Typing,1e1b3adcf7d0b0ff5841b69d42f1eaf1835e26aca92a5f622c595e84b4886268,428,261,43,49,11,4.801,245219328,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,ViewpointAdaptation,ec50ecc3063ee235dc0e449102bc5f565029604d316996cc8f9f4bd354a3f8fe,60,7,15,7,0,1.333,153632768,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,WFNOMutationEXP,c150d6c6c1e2088435365ccd99cdd126b7802f6cf8d86735eb526d5553768029,8,8,0,2,0,1.911,194854912,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Bigstep,b86bb512ffc19d1646969e4d04ea35a127c9e24756d836f6d154fdd6fb0a5d7b,217,118,30,20,7,3.482,236978176,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,CallColors,4ca3cba731a84deb57d0a6b5b44d39dab9ddf8c1c96fda39a75a19d6857d8069,52,97,0,0,9,3.568,244695040,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Helpers,a9204e5e61f3596051735c7bd4eab47ce3f77eb04a196a219db055ce82692f4e,130,42,15,32,0,1.942,176373760,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Properties,86062e3786e326308b4affd18f3f4233aff474bad4002252002a7e41163aa13f,311,366,3,57,21,8.006,314884096,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Qualifiers,fe3e4d7839f05e4bd816176f599b9dda0cc6840febef68da4f89bdc9b6e66ffd,7,3,2,0,1,1.49,157057024,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Reachability,e092613a769f39ec85e0266de5230da05c077c40c2badf8cd5a9308fbb4b83bc,102,111,13,16,2,2.167,186925056,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Subtyping,159063ba5b6428308c3426911fd838a6a54257b8ec09a838b2c9e5e159b07e33,58,25,5,7,6,1.886,169738240,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Syntax,ba2e12bec5388afd467b1c03f58ff8524e920f8345476311288de8996d34ec6a,41,0,37,0,0,1.351,148652032,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Typing,1e1b3adcf7d0b0ff5841b69d42f1eaf1835e26aca92a5f622c595e84b4886268,428,261,43,49,11,4.779,262848512,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,ViewpointAdaptation,ec50ecc3063ee235dc0e449102bc5f565029604d316996cc8f9f4bd354a3f8fe,60,7,15,7,0,1.651,161906688,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,WFNOMutationEXP,c150d6c6c1e2088435365ccd99cdd126b7802f6cf8d86735eb526d5553768029,8,8,0,2,0,2.231,201932800,Dafny / Boogie / Z3

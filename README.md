@@ -14,7 +14,7 @@ This repository compares mechanizations of the same PICO calculus. Start with [q
 
 Run `make compare` to compare 212 viewpoint adaptation cases between Rocq and AnTT using Python 3. Run `make antt` for a fresh dual-kernel audit with the matching checker installed per [AnTT instructions](antt/README.md). Checker binaries are excluded from Git. The Rocq snapshot includes its original build instructions and license.
 
-Run `make lean` to verify the five Lean milestones. See [progress](PROGRESS.md)
+Run `make lean` or `make dafny` to verify all five milestones in the respective system. See [progress](PROGRESS.md)
 for coverage, [proof engineering notes](benchmarks/engineering-notes.md)
 for representation choices, and [results](benchmarks/results.csv) for
 per-module measurements.

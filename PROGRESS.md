@@ -58,7 +58,7 @@ adaptation equations. The breakdown is 46 foundations, 49 static semantics,
 16 reachability, 20 big-step semantics and 57 runtime properties.
 Phase 4 adds eight verified statements, including `preservation_pico` and
 `well_typed_no_mutation_exp` (196 cumulative).
-Phase 5 verifies abstract and concrete state preservation (202 cumulative).
+Phase 5 verifies all four state-preservation theorems (205 cumulative).
 Run `make dafny` or `python3 benchmarks/check-dafny.py` for the measured audit.
 The existing AnTT, Agda and Isabelle/HOL work remains separate.
 F* is scheduled after the other six systems. Its verifier was absent from PATH.

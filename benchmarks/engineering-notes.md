@@ -229,3 +229,20 @@ ImmPath propagates immutability over a finite abstract path. ImmSlot
 inducts on successful evaluation, tracking a single field of an immutable
 object. WriteSlot uses static and dynamic assignability agreement and also
 works for non-mutable static receivers. Strict scopes protect all fields.
+
+### Dafny readonly and transitive state
+
+FrameColors uses natural numbers for Lean's nested optional labels. Label
+0 covers all initial objects and every immutable object, 1 marks the current
+frame's mutable allocations, and higher labels represent suspended frames.
+Entry shifts positive labels up by one. On exit label 1 maps to the caller's
+receiver label and suspended labels shift back. Link records constraints
+on mutable fields for each suspended frame. The RoundTrip lemma proves that
+this encoding preserves labels on old objects. Naming the inverse arithmetic
+lemma made this proof much faster. Exit limits unfolding of recursive and
+quantified definitions while using their verified lemmas.
+
+Preserve combines label preservation with preservation of a watched slot.
+SafeRoots supplies the initial environment invariant. CallSlot works for
+any old object. The two public corollaries retain Rocq's initial reachability
+hypothesis. No labels are added to runtime objects or evaluation rules.
