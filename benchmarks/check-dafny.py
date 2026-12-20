@@ -16,7 +16,12 @@ exe = shutil.which('dafny')
 version = subprocess.check_output([exe,'--version'],text=True).strip()
 paths = sorted(Path('dafny').glob('*.dfy'))
 cmd = [exe,'verify',*map(str,paths)]
-subprocess.run(cmd,check=True)
+def batches(output):
+    print(output, flush=True)
+    return int(re.search(r'finished with (\d+) verified, 0 errors',output)[1])
+
+total = batches(subprocess.check_output(cmd,text=True))
+measured = 0
 subprocess.run(['make','compare'],check=True)
 cases = re.findall(r'^(vpa_\w+) (\w+) (\w+) = (\w+)$',
                    Path('antt/src/ViewpointAdaptation.antt').read_text(), re.M)
@@ -57,13 +62,21 @@ for path in paths:
                 inside = body = False
         else:
             spec += 1
-    start = time.monotonic()
-    pid = os.posix_spawn(exe,cmd+['--filter-position='+str(path)],os.environ)
-    _,status,usage = os.wait4(pid,0)
-    assert status==0
+    with tempfile.TemporaryFile() as log:
+        start = time.monotonic()
+        pid = os.posix_spawn(exe,cmd+['--filter-position='+str(path)],os.environ,
+                             file_actions=[(os.POSIX_SPAWN_DUP2,log.fileno(),1)])
+        _,status,usage = os.wait4(pid,0)
+        elapsed = time.monotonic()-start
+        log.seek(0)
+        output = log.read().decode()
+        assert status==0, output
+        print(path, flush=True)
+        measured += batches(output)
     data.append(['Dafny',version,platform.machine(),path.stem,hashlib.sha256(src.encode()).hexdigest(),
-                 spec,proof,defs,len(mapped),len(names)-len(mapped),round(time.monotonic()-start,3),
+                 spec,proof,defs,len(mapped),len(names)-len(mapped),round(elapsed,3),
                  usage.ru_maxrss,'Dafny / Boogie / Z3'])
+assert measured == total, (measured,total)
 assert all(not r['dafny'] or r['dafny'] in seen for r in rows)
 with results.open('w') as f:
     csv.writer(f,lineterminator='\n').writerows(data)

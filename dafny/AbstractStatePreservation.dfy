@@ -138,4 +138,30 @@ module AbstractStatePreservation {
     reachable_abs_from_imm_points_to_imm(ct,s,r,h,root,c0,vs0,i);
     shallow_abstract_immutability(ct,s,mt,r,h,st,u,g,t,i,c,vs,f);
   }
+
+  lemma shallow_abstract_immutability_with_end(ct: CT, s: SEnv, mt: Scope, r: REnv, h: Heap, st: Stmt,
+                                     u: REnv, g: Heap, t: SEnv, i: Loc, c: ClassName, vs: Values, ws: Values, f: Var)
+    requires runtime_getObj(h,i) == Some(Obj(RT(Imm_r,c),vs)) && wf_r_config(ct,s,r,h)
+    requires stmt_typing(ct,s,mt,st,t) && eval_stmt(ct,r,h,st,OK,u,g) && Protected(ct,c,f,mt)
+    requires runtime_getObj(g,i) == Some(Obj(RT(Imm_r,c),ws))
+    ensures gget(vs,f) == gget(ws,f)
+  {
+    var d :| Run(ct,r,h,st,d,Out(OK,u,g));
+    ImmSlot(ct,s,mt,r,h,st,t,d,Out(OK,u,g),i,f);
+    assert g[i] == Obj(RT(Imm_r,c),g[i].fields);
+  }
+
+  lemma abstract_state_preservation_with_end(ct: CT, s: SEnv, mt: Scope, r: REnv, h: Heap, st: Stmt,
+                                    u: REnv, g: Heap, t: SEnv, root: Loc, c0: ClassName, vs0: Values,
+                                    i: Loc, c: ClassName, q: QR, vs: Values, ws: Values, f: Var)
+    requires runtime_getObj(h,root) == Some(Obj(RT(Imm_r,c0),vs0)) && reachable_abs(ct,h,root,i)
+    requires wf_r_config(ct,s,r,h) && stmt_typing(ct,s,mt,st,t) && eval_stmt(ct,r,h,st,OK,u,g)
+    requires runtime_getObj(h,i) == Some(Obj(RT(q,c),vs))
+    requires sf_assignability_rel(ct,c,f,Final) || sf_assignability_rel(ct,c,f,RDA)
+    requires runtime_getObj(g,i) == Some(Obj(RT(q,c),ws))
+    ensures gget(vs,f) == gget(ws,f)
+  {
+    reachable_abs_from_imm_points_to_imm(ct,s,r,h,root,c0,vs0,i);
+    shallow_abstract_immutability(ct,s,mt,r,h,st,u,g,t,i,c,vs,f);
+  }
 }

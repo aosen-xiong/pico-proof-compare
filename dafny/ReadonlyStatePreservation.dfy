@@ -12,6 +12,7 @@ module ReadonlyStatePreservation {
   import opened AbstractStatePreservation
   import opened FrameColors
   import opened CallColors
+  import opened ReadonlyHelper
 
   lemma After(p: Stack, ct: CT, s: SEnv, mt: Scope, r: REnv, h: Heap, st: Stmt, t: SEnv, d: Tree, o: Outcome)
     requires wf_r_config(ct,s,r,h) && stmt_typing(ct,s,mt,st,t) && Run(ct,r,h,st,d,o) && o.tag == OK
@@ -145,5 +146,107 @@ module ReadonlyStatePreservation {
   {
     CallSlot(ct,s,mt,r,h,x,m,y,zs,t,u,g,i,f);
     assert g[i] == Obj(RT(q,c),g[i].fields);
+  }
+
+  lemma readonly_field_write_preservation(ct: CT, s: SEnv, mt: Scope, r: REnv, h: Heap, st: Stmt,
+                    u: REnv, g: Heap, t: SEnv, l: Loc, c: ClassName, vs: Values, f: Var,
+                    ty: Ty, x: Var, j: Var, y: Var, q: QR)
+    requires st == SFldWrite(x,j,y) && static_getType(s,x) == Some(ty) && ty.q == RO
+    requires wf_r_config(ct,s,r,h) && stmt_typing(ct,s,mt,st,t) && Readonly(mt)
+    requires eval_stmt(ct,r,h,st,OK,u,g) && runtime_getVal(r,x) == Some(Iot(l))
+    requires runtime_getObj(h,l) == Some(Obj(RT(q,c),vs))
+    requires sf_assignability_rel(ct,c,f,Final) || sf_assignability_rel(ct,c,f,RDA)
+    ensures exists ws :: runtime_getObj(g,l) == Some(Obj(RT(q,c),ws)) && gget(vs,f) == gget(ws,f)
+  {
+    var d :| Run(ct,r,h,st,d,Out(OK,u,g));
+    WriteSlot(ct,s,mt,r,h,x,j,y,t,Out(OK,u,g),l,f);
+    assert g[l] == Obj(RT(q,c),g[l].fields);
+  }
+  lemma readonly_field_write_preservation_with_end(ct: CT, s: SEnv, mt: Scope, r: REnv, h: Heap, st: Stmt,
+                    u: REnv, g: Heap, t: SEnv, l: Loc, c: ClassName, vs: Values, ws: Values, f: Var,
+                    ty: Ty, x: Var, j: Var, y: Var, q: QR)
+    requires st == SFldWrite(x,j,y) && static_getType(s,x) == Some(ty) && ty.q == RO
+    requires wf_r_config(ct,s,r,h) && stmt_typing(ct,s,mt,st,t) && Readonly(mt)
+    requires eval_stmt(ct,r,h,st,OK,u,g) && runtime_getVal(r,x) == Some(Iot(l))
+    requires runtime_getObj(h,l) == Some(Obj(RT(q,c),vs)) && runtime_getObj(g,l) == Some(Obj(RT(q,c),ws))
+    requires sf_assignability_rel(ct,c,f,Final) || sf_assignability_rel(ct,c,f,RDA)
+    ensures gget(vs,f) == gget(ws,f)
+  {
+    var d :| Run(ct,r,h,st,d,Out(OK,u,g));
+    WriteSlot(ct,s,mt,r,h,x,j,y,t,Out(OK,u,g),l,f);
+    assert g[l] == Obj(RT(q,c),g[l].fields);
+  }
+
+  lemma readonly_state_preservation_with_end(ct: CT, s: SEnv, mt: Scope, r: REnv, h: Heap, st: Stmt, u: REnv, g: Heap,
+                                    t: SEnv, x: Var, y: Var, m: MethodName, ty: Ty, md: Method, zs: seq<Var>,
+                                    vs: Values, l: Loc, i: Loc, c: ClassName, q: QR, fields: Values, ws: Values, f: Var)
+    requires st == SCall(x,m,y,zs) && static_getType(s,y) == Some(ty) && FindMethodWithName(ct,ty.c,m,md)
+    requires wf_r_config(ct,s,r,h) && stmt_typing(ct,s,mt,st,t) && Readonly(mt)
+    requires eval_stmt(ct,r,h,st,OK,u,g) && runtime_getVal(r,y) == Some(Iot(l)) && runtime_lookup_list(r,zs) == Some(vs)
+    requires reachable_locations_from_vals(h,[Iot(l)]+vs,i) && runtime_getObj(h,i) == Some(Obj(RT(q,c),fields))
+    requires sf_assignability_rel(ct,c,f,Final) || sf_assignability_rel(ct,c,f,RDA)
+    requires runtime_getObj(g,i) == Some(Obj(RT(q,c),ws))
+    ensures gget(fields,f) == gget(ws,f)
+  {
+    CallSlot(ct,s,mt,r,h,x,m,y,zs,t,u,g,i,f);
+    assert g[i] == Obj(RT(q,c),g[i].fields);
+  }
+
+  lemma callee_frame_respects_protected_set(ct: CT, h: Heap, l: Loc, vs: Values, a: MethodSig)
+    requires wf_r_config(ct,Params(a),Frame(l,vs),h) && SafeRoots(a)
+    ensures Respects(h,Params(a),Frame(l,vs))
+  {
+    forall x: Var, t: Ty | static_getType(Params(a),x) == Some(t)
+      ensures Nonmutable(t.q)
+    { if x > 0 { assert t == a.params[x-1] && t in a.params; } }
+    confinement_from_all_readonly_env(ct,Params(a),Frame(l,vs),h);
+  }
+  lemma successful_typed_safe_call_body(ct: CT, s: SEnv, mt: Scope, r: REnv, h: Heap, x: Var, m: MethodName, y: Var,
+                                      zs: seq<Var>, t: SEnv, u: REnv, g: Heap, ty: Ty, md: Method, vs: Values, l: Loc)
+    returns (a: Method, out: SEnv, v: REnv)
+    requires static_getType(s,y) == Some(ty) && FindMethodWithName(ct,ty.c,m,md)
+    requires wf_r_config(ct,s,r,h) && stmt_typing(ct,s,mt,SCall(x,m,y,zs),t)
+    requires eval_stmt(ct,r,h,SCall(x,m,y,zs),OK,u,g) && runtime_getVal(r,y) == Some(Iot(l))
+    requires runtime_lookup_list(r,zs) == Some(vs) && Readonly(mt)
+    ensures Refines(ct,a.sig,md.sig) && stmt_typing(ct,Params(a.sig),a.sig.scope,a.body.code,out)
+    ensures wf_r_config(ct,Params(a.sig),Frame(l,vs),h) && eval_stmt(ct,Frame(l,vs),h,a.body.code,OK,v,g)
+    ensures SafeRoots(a.sig) && Readonly(a.sig.scope) && ScopeSub(a.sig.scope,mt)
+  {
+    var d :| Run(ct,r,h,SCall(x,m,y,zs),d,Out(OK,u,g));
+    var c := h[l].rt.c;
+    a := d.md;
+    v := d.endState.env;
+    var dc,ts := typed_call_target(ct,s,mt,r,h,x,m,y,zs,t,vs,l,c,a);
+    out := ts;
+    ScopeAtCall(ct,s,mt,r,h,x,m,y,zs,t,vs,l,c,a);
+    typed_safe_call_runtime_no_mutable_roots(ct,s,mt,r,h,x,m,y,zs,t,l,c,a);
+    runtime_call_signature_refines(ct,s,r,h,y,ty,l,c,m,a,md);
+    assert Run(ct,Frame(l,vs),h,a.body.code,d.body,Out(OK,v,g));
+  }
+  lemma RootSlot(ct: CT, s: SEnv, mt: Scope, r: REnv, h: Heap, st: Stmt, u: REnv, g: Heap, t: SEnv, i: Loc, f: Var)
+    requires Respects(h,s,r) && wf_r_config(ct,s,r,h) && stmt_typing(ct,s,mt,st,t) && Readonly(mt)
+    requires eval_stmt(ct,r,h,st,OK,u,g) && i < |h| && Protected(ct,h[i].rt.c,f,mt)
+    ensures Unchanged(h,g,i,f)
+  {
+    var z := Initial();
+    Links([],0);
+    forall j: nat, k: nat, l: nat, fd: Field |
+      j < |h| && FieldLookup(ct,h[j].rt.c,k,fd) && getVal(h[j].fields,k) == Some(Iot(l))
+      ensures Edge([],z(j),z(l),fd.ft.q)
+    { assert z(j) == 0 && z(l) == 0; }
+    assert Colored([],z,ct,h);
+    forall x: nat | x < |s| ensures Mark([],z,r.vars[x],s[x])
+    {
+      if r.vars[x].Iot? {
+        var l := r.vars[x].loc;
+        assert Typed(ct,h,r.vars[x],s[x],h[r.vars[0].loc].rt.q);
+        assert edge_path(h,l,l,[]) && reachable(h,l,l) && Iot(l) in r.vars;
+        assert reachable_locations_from_initial_env(h,r,l);
+        assert runtime_getVal(r,x) == Some(Iot(l)) && static_getType(s,x) == Some(s[x]);
+        assert Nonmutable(s[x].q);
+      }
+    }
+    var d :| Run(ct,r,h,st,d,Out(OK,u,g));
+    var w := Preserve([],z,ct,s,mt,r,h,st,t,d,Out(OK,u,g),i,f);
   }
 }

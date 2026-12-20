@@ -246,3 +246,21 @@ Preserve combines label preservation with preservation of a watched slot.
 SafeRoots supplies the initial environment invariant. CallSlot works for
 any old object. The two public corollaries retain Rocq's initial reachability
 hypothesis. No labels are added to runtime objects or evaluation rules.
+
+### Dafny regression checks and confinement
+
+Trace simultaneously proves closure of the reachable region extended by
+fresh addresses and equality of all old objects outside that region.
+It handles all outcomes, including nested exceptions. The well-formed
+configuration example checks that the runtime premises are satisfiable.
+The exception examples explicitly construct failing derivations without
+assuming typing. The object creation examples check only statement typing
+as in Rocq.
+
+Per-module filters include the directory component because Dafny matches
+path substrings. A bare Preservation.dfy also selected four state modules.
+The audit now checks the sum of batch counts against the unfiltered run.
+Dafny timings include resolution of the whole source set, while Lean reads
+compiled imports. RSS excludes solver subprocesses. These measurements
+describe different verification workflows and should not be used for a
+direct ranking of proof checker speed.
