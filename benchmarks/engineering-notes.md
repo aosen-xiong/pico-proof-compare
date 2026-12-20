@@ -204,3 +204,13 @@ data. RunUnique proves that all witnesses give the same outcome. A failed
 call propagates the callee state. RunExtends proves preservation of old
 runtime types for every outcome. FieldRead uses inheritance and field
 lookup uniqueness to align the runtime field with its static definition.
+
+### Dafny runtime properties
+
+All 57 results have a counterpart. The receiver equality corollary drops
+the trailing apostrophe in its Dafny identifier. WriteOK initially exceeded
+30 seconds. Separating WritePremises and Permission lets the solver handle
+finite qualifier cases independently of the existential lookup witnesses.
+PackFrame and UnpackFrame similarly separate sequence indexing from
+refinement induction. FrameChain processes overrides from parent to child,
+while ReturnChain moves in the opposite direction.

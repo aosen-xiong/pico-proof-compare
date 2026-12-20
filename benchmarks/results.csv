@@ -60,11 +60,12 @@ Rocq,"The Rocq Prover, version 9.1.0",arm64,ProtectedFieldPreservation,9f792ffa4
 Rocq,"The Rocq Prover, version 9.1.0",arm64,ReadonlyNoMutation,34d355422cde1cde76f7f3c3e5154951c78c096c0e6782c5d533a93f7494ced7,17,12,0,1,0,0.274,394526720,not individually audited
 Rocq,"The Rocq Prover, version 9.1.0",arm64,ReadonlyStatePreservation,8ebe0918c29b93b4f40c38bc40707eebc83534eca80a07be2fe7ab83b615cd17,112,338,1,7,0,1.102,469270528,2 public closed
 Rocq,"The Rocq Prover, version 9.1.0",arm64,TransitiveStatePreservation,c2e1f9a95eeeff134036f926502cbae3d57060e49121895268718fe68fe5d9ee,45,51,0,3,0,0.313,442400768,1 public closed
-Dafny,4.11.0,arm64,Bigstep,b86bb512ffc19d1646969e4d04ea35a127c9e24756d836f6d154fdd6fb0a5d7b,217,118,30,20,7,2.874,215711744,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Helpers,a9204e5e61f3596051735c7bd4eab47ce3f77eb04a196a219db055ce82692f4e,130,42,15,32,0,1.367,155877376,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Qualifiers,fe3e4d7839f05e4bd816176f599b9dda0cc6840febef68da4f89bdc9b6e66ffd,7,3,2,0,1,0.957,137084928,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Reachability,e092613a769f39ec85e0266de5230da05c077c40c2badf8cd5a9308fbb4b83bc,102,111,13,16,2,1.775,164052992,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Subtyping,159063ba5b6428308c3426911fd838a6a54257b8ec09a838b2c9e5e159b07e33,58,25,5,7,6,1.376,150159360,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Syntax,ba2e12bec5388afd467b1c03f58ff8524e920f8345476311288de8996d34ec6a,41,0,37,0,0,0.954,129974272,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,Typing,1e1b3adcf7d0b0ff5841b69d42f1eaf1835e26aca92a5f622c595e84b4886268,428,261,43,49,11,4.2,235847680,Dafny / Boogie / Z3
-Dafny,4.11.0,arm64,ViewpointAdaptation,ec50ecc3063ee235dc0e449102bc5f565029604d316996cc8f9f4bd354a3f8fe,60,7,15,7,0,1.088,143736832,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Bigstep,b86bb512ffc19d1646969e4d04ea35a127c9e24756d836f6d154fdd6fb0a5d7b,217,118,30,20,7,3.329,221102080,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Helpers,a9204e5e61f3596051735c7bd4eab47ce3f77eb04a196a219db055ce82692f4e,130,42,15,32,0,1.624,162643968,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Properties,86062e3786e326308b4affd18f3f4233aff474bad4002252002a7e41163aa13f,311,366,3,57,21,7.685,320274432,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Qualifiers,fe3e4d7839f05e4bd816176f599b9dda0cc6840febef68da4f89bdc9b6e66ffd,7,3,2,0,1,1.124,140181504,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Reachability,e092613a769f39ec85e0266de5230da05c077c40c2badf8cd5a9308fbb4b83bc,102,111,13,16,2,1.776,172228608,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Subtyping,159063ba5b6428308c3426911fd838a6a54257b8ec09a838b2c9e5e159b07e33,58,25,5,7,6,1.414,156090368,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Syntax,ba2e12bec5388afd467b1c03f58ff8524e920f8345476311288de8996d34ec6a,41,0,37,0,0,1.0,133398528,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,Typing,1e1b3adcf7d0b0ff5841b69d42f1eaf1835e26aca92a5f622c595e84b4886268,428,261,43,49,11,4.688,242057216,Dafny / Boogie / Z3
+Dafny,4.11.0,arm64,ViewpointAdaptation,ec50ecc3063ee235dc0e449102bc5f565029604d316996cc8f9f4bd354a3f8fe,60,7,15,7,0,1.239,148209664,Dafny / Boogie / Z3

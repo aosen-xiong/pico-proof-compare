@@ -53,10 +53,9 @@ The 212 concrete adaptation equations are reduced by both native kernels.
 
 ## Other systems
 
-Dafny 4.11.0 verified 46 foundation results, 49 static semantics results
-and 212 adaptation equations. Phases 3–5 remain open.
+Dafny 4.11.0 checks all 188 mapped results through Phase 3 and 212
+adaptation equations. The breakdown is 46 foundations, 49 static semantics,
+16 reachability, 20 big-step semantics and 57 runtime properties.
 Run `make dafny` or `python3 benchmarks/check-dafny.py` for the measured audit.
 The existing AnTT, Agda and Isabelle/HOL work remains separate.
 F* is scheduled after the other six systems. Its verifier was absent from PATH.
-Dafny Phase 3 includes all 16 reachability results (111 cumulative).
-All 20 Bigstep results verified, including both determinism results and expression preservation (131 cumulative).
