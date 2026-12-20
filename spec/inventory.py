@@ -28,7 +28,7 @@ if path.exists():
     with path.open() as f:
         for row in csv.DictReader(f):
             old[row['module'],row['name']] = row
-systems = ['lean','antt','agda','isabelle','dafny']
+systems = ['lean','antt','agda','isabelle','dafny','fstar']
 rows = []
 for p in sources:
     src = p.read_text()

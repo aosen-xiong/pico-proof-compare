@@ -2,7 +2,7 @@
 
 ## Objective
 
-Mechanize the same PICO calculus in six verification systems:
+Mechanize the same PICO calculus in seven verification systems:
 
 - Rocq (reference implementation)
 - Lean 4
@@ -10,6 +10,7 @@ Mechanize the same PICO calculus in six verification systems:
 - Agda
 - Isabelle/HOL
 - Dafny
+- F* (after the other six systems)
 
 The research objective is to compare proof engineering,
 expressiveness, automation, maintainability, and verification
@@ -23,6 +24,7 @@ performance across systems.
 - agda/       Agda mechanization
 - isabelle/   Isabelle/HOL mechanization
 - dafny/      Dafny mechanization
+- fstar/      F* mechanization
 - spec/       Shared mathematical specification
 - benchmarks/ Comparative evaluation
 
@@ -48,6 +50,7 @@ performance across systems.
 - Isabelle: sorry, oops, additional axiomatizations.
 - AnTT: proof holes and additional axioms.
 - Dafny: assume, axiomatic lemmas, disabled verification.
+- F*: admit, assume, lax checking, or disabled verification.
 
 Standard foundational axioms and trusted libraries must be
 documented separately.
@@ -133,6 +136,7 @@ Keep toolchain installation time separate from proof checking.
 
 Maintain:
 
+- fstar/      F* mechanization
 - spec/theorem-mapping.csv
 - benchmarks/results.csv
 - benchmarks/engineering-notes.md

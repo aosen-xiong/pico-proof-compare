@@ -6,7 +6,7 @@ antt:
 rocq:
 	$(MAKE) -C rocq
 lean:
-	lean lean/Qualifiers.lean
+	cd lean && lake build
 agda:
 	cd agda && agda Qualifiers.agda
 isabelle:

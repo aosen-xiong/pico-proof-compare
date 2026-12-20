@@ -1,4 +1,4 @@
-# PICO across six verification systems
+# PICO across seven verification systems
 
 This repository compares mechanizations of the same PICO calculus. Start with [qualifier subtyping](spec/qualifiers.md). Track the statement of each result separately from whether the local checker has verified it.
 
@@ -6,10 +6,11 @@ This repository compares mechanizations of the same PICO calculus. Start with [q
 |---|---|---|
 | rocq | Rocq | Reference snapshot of [pico-rocq](https://github.com/aosen-xiong/pico-rocq/tree/5a085ce10194284053ba4051672b9d0f9117600d) |
 | antt | Rattle / AnTT | Partial port with checked typing, evaluation, and dispatch. See [coverage](antt/NEXT-STAGE.md). |
-| lean | Lean 4 | Unchecked starter proof |
+| lean | Lean 4 | See [progress](PROGRESS.md) |
 | agda | Agda | Unchecked starter proof |
 | isabelle | Isabelle/HOL | Unchecked starter proof |
 | dafny | Dafny | Unchecked starter proof |
+| fstar | F* | Scheduled after the other six systems |
 
 Run `make compare` to compare 212 viewpoint adaptation cases between Rocq and AnTT using Python 3. Run `make antt` for a fresh dual-kernel audit with the matching checker installed per [AnTT instructions](antt/README.md). Checker binaries are excluded from Git. The Rocq snapshot includes its original build instructions and license.
 

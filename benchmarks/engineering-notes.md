@@ -1,0 +1,41 @@
+# Engineering log
+
+## Reference and mapping
+
+Rocq 9.1.0 compiled 39 modules with dune build in a copy of 228ea9f.
+The 574 non-example names matched the compiler's .glob proof records by
+module and name. The inventory includes 23 named examples separately.
+Run python3 spec/inventory.py from the root to regenerate direct local
+import edges and source locations. Empty mapping cells mean unaudited.
+The graph includes tactics, examples and regressions outside the main port.
+
+## Trust
+
+Lean 4.37.0 with bundled Std only. The audit runs #print axioms on each
+explicit theorem, accepting propositional extensionality, classical choice
+and quotient soundness. See results.csv for each module's actual union.
+No cross-prover equivalence checker is assumed. Correspondence is reviewed
+against the source statements.
+
+## Measurements
+
+Run python3 benchmarks/check.py on macOS. One warm native lean process per
+module after Lake build, with compiled dependencies. Wall time includes
+startup and imports. RSS comes from wait4. Installation is excluded.
+SHA-256 identifies the module text. Counts exclude empty lines and module
+plumbing. Theorem statements count as specification. The line containing
+the proof delimiter counts in both columns. Definitions count explicit
+structures, inductives, abbreviations and defs. Auxiliary counts explicit
+theorems without a reviewed mapping. No cold measurements yet.
+
+## Foundations
+
+Nat aliases preserve all numeric identifiers, including Var for Rocq var.
+Structures replace records. List.getElem? and List.set preserve partial
+lookup and non-extending updates. Forall uses membership and Forall2 is
+inductive. Std list laws discharge the update obligations directly.
+Qualifier embeddings qf2q and qc2q move from Typing to ViewpointAdaptation
+to share the adaptation functions. Closed equations reduce by rfl.
+Finite assignability cases use decide. Subtyping uses indexed induction
+and inversion, retaining the Lost exception and explicit transitive rules.
+The original Qualifiers.lean is a standalone pilot outside the Lake library.
