@@ -640,3 +640,8 @@ induction shows that lookup outside their union is unchanged for every
 outcome, including exceptional exits. Specializing to successful execution
 gives the Rocq theorem. Splitting the updated-object and updated-field
 equalities explicitly avoided lengthy automatic proof search.
+
+ReadonlyFrame isolates dispatch refinement and the absence of mutable
+roots in the callee. A direct readonly write can only touch an Assignable
+slot. Inheritance transfers the static assignability fact to the dynamic
+class before comparing the protected index.

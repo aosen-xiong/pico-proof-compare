@@ -92,6 +92,10 @@ The proof uses nested frame labels and leaves the big-step judgment unchanged.
 Run `make antt-native` locally. The second kernel requires Linux and has
 only checked the earlier 347-declaration snapshot.
 
-Isabelle2026/HOL verifies 46 foundation results, 49 static semantics results, 20 Bigstep results, 16 reachability results, 57 Properties results, eight soundness results and 212 finite adaptation
-equations. Run `make isabelle` for the Pico session or `make isabelle-audit`
-for the regression suite and measurements. Phases 1 through 4 are verified. Phase 5 adds eight verified results for abstract and concrete state preservation plus six strict-scope write lemmas and five execution regressions, and eleven constructor and well-formedness examples and 17 confinement and readonly helper results (243 total, 15 of 20 public). Readonly and transitive preservation remain open. F* is scheduled after the other six systems.
+Isabelle2026/HOL verifies 248 mapped results including 16 of 20 public
+statements. Phases 1 through 4 account for 196 results. The next 52 cover
+abstract and concrete preservation, strict writes, regression examples,
+execution confinement, and readonly frames. The readonly and transitive
+statement and call proofs remain open. Run `make isabelle` for the Pico
+session or `make isabelle-audit` for the 212 finite cases and measurements.
+F* follows the other six systems.

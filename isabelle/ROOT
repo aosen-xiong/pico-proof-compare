@@ -1,1 +1,1 @@
-session Pico = HOL + theories Confinement
+session Pico = HOL + theories ReadonlyFrame
