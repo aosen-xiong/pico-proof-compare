@@ -702,3 +702,8 @@ path. A separate parameter summary selects the intermediate formal by
 index after proving equal list lengths. Reflexive closure admits Lost in
 these summaries only. The original qualifier subtyping still excludes
 Lost below itself.
+
+The F* runtime uses indexed pairs for heap fields and the static/runtime
+environment correspondence. A successful read retrieves a field witness
+through inheritance and transports the slot typing to the expression view.
+Expression evaluation retains explicit input and output states.
