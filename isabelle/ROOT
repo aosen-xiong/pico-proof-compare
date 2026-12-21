@@ -1,1 +1,1 @@
-session Pico = HOL + theories ReadonlyFrame
+session Pico = HOL + theories Labels

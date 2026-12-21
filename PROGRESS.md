@@ -99,3 +99,7 @@ execution confinement, and readonly frames. The readonly and transitive
 statement and call proofs remain open. Run `make isabelle` for the Pico
 session or `make isabelle-audit` for the 212 finite cases and measurements.
 F* follows the other six systems.
+
+Isabelle additionally verifies the frame-label representation, label
+lifting and projection, expression reads and constructor argument links.
+These are auxiliary lemmas and add no Rocq mappings.

@@ -645,3 +645,11 @@ ReadonlyFrame isolates dispatch refinement and the absence of mutable
 roots in the callee. A direct readonly write can only touch an Assignable
 slot. Inheritance transfers the static assignability fact to the dynamic
 class before comparing the protected index.
+
+### Isabelle frame labels
+
+Agda extends the label type with Maybe at each call. In HOL the induction
+uses one fixed type, nat. Zero denotes the new frame and Suc embeds each
+caller label. Projecting zero to the receiver label and Suc to its argument
+preserves heap edges. Both directions are checked for all four field
+qualifiers. Labels are ghost data external to the evaluation relation.
