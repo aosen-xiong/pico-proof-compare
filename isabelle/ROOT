@@ -1,1 +1,1 @@
-session Pico = HOL + theories Bigstep
+session Pico = HOL + theories Reachability

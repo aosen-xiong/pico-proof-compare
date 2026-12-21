@@ -572,3 +572,15 @@ The determinism proof inverts the second derivation with a rule specific
 to the statement constructor and uses metis for the matching cases.
 The heap type lemma is proved for all outcomes before specialization to OK.
 The benchmark counts explicit inversion declarations as auxiliary facts.
+
+### Isabelle reachability
+
+The path list omits the source. Its empty case allows any index, while
+reachability at distance zero requires an allocated source. A repeated
+source can be removed by taking a path suffix. Distinctness then bounds
+the number of edges strictly below heap length. The executable search
+enumerates indices below heap length and its equivalence proof uses the
+target bound on each edge. Decision procedures are represented as Boolean
+functions with correctness equations in HOL. Five code_simp proofs test
+a cycle, an unreachable target, a dangling reference, an empty heap and
+a two-edge path.

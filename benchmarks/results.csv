@@ -155,3 +155,4 @@ Isabelle,Isabelle2026,arm64,Typing,20b2ac7d359b002a0ecf81065712f6386d32e99176172
 Isabelle,Isabelle2026,arm64,ViewpointAdaptation,d73e193a856cb2d3bee30a5304f98baeb78aab8cfe85064b0674307067e2e4f5,64,11,17,7,0,14.229,1015316480,HOL / session including imports
 Isabelle,Isabelle2026,arm64,Bigstep,d8ab7013b6a65e55644f4ac9aa2a09817782dd6aeefb2824905244a38b252224,38,13,1,2,9,23.441,1036681216,HOL / session including imports
 Isabelle,Isabelle2026,arm64,Runtime,6fe303ecd27cb6e82e7255986581b983f320156038c6eaab33c62a5f0233b8a2,84,44,18,18,3,26.556,1070563328,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Reachability,7956545f01f7063421950ed9a2483ada5be068bab29f5bf28ca0db27c306f731,54,66,8,16,6,24.107,1081409536,HOL / session including imports
