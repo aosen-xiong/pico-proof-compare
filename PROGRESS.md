@@ -112,3 +112,5 @@ Reachability adds all 16 mapped proofs and five computed tests (131 total).
 Runtime properties add 53 results for receiver stability, assignment, dispatch and return typing (184 total).
 HeapChange verifies all four remaining write and allocation results. Phase 3 is checked (188 total).
 Phase 4 verifies preservation_pico and well_typed_no_mutation_exp with six supporting results (196 total).
+
+F* verified abstract and concrete state preservation with 215 mapped results and 14 public results. The fresh audit passed all 212 adaptation cases.

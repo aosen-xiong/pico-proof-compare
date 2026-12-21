@@ -737,3 +737,5 @@ case feeds its intermediate configuration directly into the second proof.
 The mutation exception proof reuses preservation for the successful first
 statement. Calls use the method body witness returned by dispatch and
 restore the caller via heap growth.
+
+F* carries the original field value through nested calls by induction on successful big-step derivations. The guard distinguishes immutable scope from field-specific protection.
