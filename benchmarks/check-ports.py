@@ -72,7 +72,10 @@ with tempfile.TemporaryDirectory() as tmp:
                                       'unbot bot-down middle transport-param down adapt-concrete '
                                       'transport-result mut-down imm-down fixed-bound trace-step start '
                                       'finish mut-shape imm-shape rdm-shape rdm-up shape-step shapes').split()),
-                       ('StaticExamples',['creation']),('Pico',[])]:
+                       ('StaticExamples',['creation']),('Runtime',['widen','unmap']),
+                       ('Bigstep',('ref-unique no-ref read-slot typed-local rdm-read slot-qual read-value '
+                                   'return-unique write-unique write-keeps-type write-heap').split()),
+                       ('DynamicExamples',[]),('Pico',[])]:
         path = Path('agda',name+'.agda')
         target = Path(tmp,path.name)
         shutil.copyfile(path,target)

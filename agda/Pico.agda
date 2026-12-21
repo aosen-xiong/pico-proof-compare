@@ -8,3 +8,6 @@ open import Lookup public
 open import Typing public
 open import Refinement public
 import StaticExamples
+open import Runtime public
+open import Bigstep public
+import DynamicExamples

@@ -411,3 +411,24 @@ All Agda checks use --safe and builtins. A clean measurement copies modules
 in dependency order to a temporary directory. Later checks can load earlier
 interfaces. Pico is the aggregate import check. StaticExamples covers the
 three object creations and the seven examples independent of runtime typing.
+
+### Agda big-step evaluation
+
+Runtime represents successful object lookups by a dependent pair containing
+the object and its lookup equality. The runtime type is its projection.
+WFHeap takes a successful lookup as input. The two domain conversions in
+Helpers relate this formulation to quantification over valid locations.
+The receiver's static type lookup is definitionally lookup at zero, and
+WFREnv omits Rocq's unused class-table argument.
+
+Bigstep factors the call conclusions into Return. On success the caller
+receives the updated variable. A body exception propagates the body's final
+environment and heap. WriteResult distinguishes successful writes from
+mutation exceptions. A sequence has a single continuation rule for any
+second outcome and a separate rule for a failed first statement. None of
+these proof indices add a control stack to the operational judgment.
+
+Adaptation splits on the declared qualifier first so fixed field types
+reduce with an unknown receiver. The 212 concrete equations are rechecked
+after this change. Expression preservation uses field lookup determinism
+to reconcile the inherited static slot with the runtime slot.

@@ -14,11 +14,19 @@ classQ immC = imm
 classQ rdmC = rdm
 
 vpa-mutability-qq-abstract-state : Q → Q → Q
+vpa-mutability-qq-abstract-state _ mut = mut
+vpa-mutability-qq-abstract-state _ imm = imm
+vpa-mutability-qq-abstract-state _ ro = ro
+vpa-mutability-qq-abstract-state _ lost = lost
+vpa-mutability-qq-abstract-state _ bot = bot
 vpa-mutability-qq-abstract-state ro rdm = lost
 vpa-mutability-qq-abstract-state x rdm = x
-vpa-mutability-qq-abstract-state _ y = y
 
 vpa-mutability-qq-readonly-state : Q → Q → Q
+vpa-mutability-qq-readonly-state _ imm = imm
+vpa-mutability-qq-readonly-state _ ro = ro
+vpa-mutability-qq-readonly-state _ lost = lost
+vpa-mutability-qq-readonly-state _ bot = bot
 vpa-mutability-qq-readonly-state mut mut = mut
 vpa-mutability-qq-readonly-state _ mut = lost
 vpa-mutability-qq-readonly-state x y = vpa-mutability-qq-abstract-state x y
@@ -47,9 +55,13 @@ vpa-mutability-constructor-fld : QC → QF → Q
 vpa-mutability-constructor-fld x = vpa-mutability-stype-fld-abstract-state (classQ x)
 
 vpa-mutability-runtime : QR → Q → Q
+vpa-mutability-runtime _ mut = mut
+vpa-mutability-runtime _ imm = imm
+vpa-mutability-runtime _ ro = ro
+vpa-mutability-runtime _ lost = lost
+vpa-mutability-runtime _ bot = bot
 vpa-mutability-runtime mutR rdm = mut
 vpa-mutability-runtime immR rdm = imm
-vpa-mutability-runtime _ y = y
 
 vpa-mutability-rec-fld : QR → QF → Q
 vpa-mutability-rec-fld x y = vpa-mutability-runtime x (fieldQ y)
