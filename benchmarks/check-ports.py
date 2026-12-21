@@ -17,7 +17,7 @@ os.environ['PATH'] = str(root / '.tools/bin') + os.pathsep + os.environ['PATH']
 mapping = list(csv.DictReader(open('spec/theorem-mapping.csv')))
 output = Path('benchmarks/results.csv')
 modules = ("Override", "Frames", "Calls", "Locals", "Extension", "Writes",
-           "Allocation", "Returns", "Preservation")
+           "Allocation", "Returns", "Preservation", "Strict", "Immutable")
 rows = [r for r in csv.reader(output.open()) if r[0] != 'Agda' and (r[0] != 'AnTT' or r[3] not in modules)]
 subprocess.run(['make','antt-native'],check=True)
 subprocess.run(['python3','benchmarks/compare-agda.py'],check=True)

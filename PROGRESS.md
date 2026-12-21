@@ -78,11 +78,11 @@ these two auxiliary invariants.
 Agda 2.9.0 checks the 46 Phase 1 results in safe mode and all 212 adaptation
 equations. Run `make agda` and `python3 benchmarks/compare-agda.py`.
 
-AnTT at 3237c14 checks 442 declarations in 19 modules on macOS arm64
+AnTT at 3237c14 checks 469 declarations in 21 modules on macOS arm64
 with zero holes. Phase 4 is verified. Preservation.preservation_pico and
 Preservation.well_typed_no_mutation_exp have no outstanding premises beyond
-the Rocq hypotheses. The audited mapping covers 34 results. Earlier coverage
-is listed in [NEXT-STAGE.md](antt/NEXT-STAGE.md). The four state theorems
+the Rocq hypotheses. The audited mapping covers 45 results. Earlier coverage
+is listed in [NEXT-STAGE.md](antt/NEXT-STAGE.md). Abstract and concrete state preservation are checked. Readonly and transitive state preservation
 remain open. Use `make antt-native` locally or `make antt` with both kernels on Linux.
 
 Isabelle/HOL has an unchecked starter. F* is scheduled after the other six systems.

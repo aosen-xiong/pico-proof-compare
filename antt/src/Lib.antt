@@ -17,3 +17,5 @@ pub mod Writes
 pub mod Allocation
 pub mod Returns
 pub mod Preservation
+pub mod Strict
+pub mod Immutable

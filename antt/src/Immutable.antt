@@ -1,0 +1,102 @@
+from Prim.Native.Nat use ◌<◌
+from native.List use length
+from std.List use List
+from std.Option use some
+from std.Path use ◌≡◌, refl
+from std.Logic use ◌⊎◌, inl, inr
+from pico.Bigstep use qualifier_typable_heap, wf_field_value, wf_heap, wf_r_config, OK, eval_stmt
+from pico.Helpers use runtime_getObj, runtime_getObj_dom, gget_Some, Forall2_nth_error
+from pico.Strict use object_at, protected_field_condition, unchanged, shallow_abstract_immutability
+from pico.Subtyping use gget
+from pico.Syntax use q_f, Imm_f, RDM_f, Final, RDA, s_env, stmt, field_def, method_scope, ConcreteState, class_table, q_r, Mut_r, Imm_r, Loc, value, Iot, r_env, Obj, heap
+from pico.Typing use FieldLookup, FL_Found, sf_assignability_rel, sf_mutability_rel, stmt_typing, collect_fields_deterministic_rel
+from pico.ViewpointAdaptation use vpa_mutability_rec_fld
+
+pub data reachable_abs (CT : class_table) (h : heap) : Loc → Loc → Type 0 where
+  reachable_abs_heap : {i : Loc} → i < length h → reachable_abs CT h i i
+  reachable_abs_step : {i j c f : Loc} {k : q_r} {vs : List value} →
+    j < length h → runtime_getObj h i ≡ some (object_at k c vs) → gget vs f ≡ some (Iot j) →
+    (sf_mutability_rel CT c f RDM_f ⊎ sf_mutability_rel CT c f Imm_f) →
+    (sf_assignability_rel CT c f RDA ⊎ sf_assignability_rel CT c f Final) → reachable_abs CT h i j
+  reachable_abs_trans : {i j l : Loc} → reachable_abs CT h i j → reachable_abs CT h j l → reachable_abs CT h i l
+
+abbrev pub protected_locset : class_table → heap → Loc → Loc → Type 0
+protected_locset = reachable_abs
+
+abbrev immutable : heap → Loc → Type 0
+immutable h j = (d : Loc) × (ws : List value) × (runtime_getObj h j ≡ some (object_at Imm_r d ws))
+
+pub field_typed : {CT : class_table} {h : heap} {i f : Loc} {o : Obj} {v : value} {fd : field_def} →
+  wf_heap CT h → runtime_getObj h i ≡ some o → gget o.fields_map f ≡ some v →
+  FieldLookup CT o.rt_type.rctype f fd → wf_field_value CT h o.rt_type.rqtype v fd
+field_typed {CT} {h} {i} {f} {o} {v} {fd} wh obj get (FL_Found cf found) =
+  let z = wh i (runtime_getObj_dom i o h obj) in
+  let a1 = rw obj at z in
+  Forall2_nth_error (wf_field_value CT h o.rt_type.rqtype) f v fd a1.4 get
+    (rw (collect_fields_deterministic_rel a1.2 cf) found)
+
+only_imm : (k : q_r) (f : q_f) → (f ≡ RDM_f ⊎ f ≡ Imm_f) →
+  qualifier_typable_heap k (vpa_mutability_rec_fld Imm_r f) → k ≡ Imm_r
+unfolding vpa_mutability_rec_fld
+only_imm Imm_r f m p = refl
+only_imm Mut_r f (inl e) p = absurd (rw e at p)
+only_imm Mut_r f (inr e) p = absurd (rw e at p)
+
+pub imm_step_preserves_imm : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {i c j f : Loc} {vs : List value} →
+  wf_r_config CT Γ r h → runtime_getObj h i ≡ some (object_at Imm_r c vs) → j < length h → gget vs f ≡ some (Iot j) →
+  (sf_mutability_rel CT c f RDM_f ⊎ sf_mutability_rel CT c f Imm_f) → immutable h j
+imm_step_preserves_imm {CT} {Γ} {r} {h} {i} {c} {j} {f} {vs} w obj dom edge mut =
+  let z : (fd : field_def) × FieldLookup CT c f fd × ((fd.ftype.mutability ≡ RDM_f) ⊎ (fd.ftype.mutability ≡ Imm_f)) =
+    elim mut [ inl p ↦ (p.0, p.1.0, inl p.1.1) | inr p ↦ (p.0, p.1.0, inr p.1.1) ] in
+  let u = gget_Some h j dom in
+  let good = field_typed w.1 obj edge z.1 in
+  let a1 = rw u.1 at good in
+  let eq : a1.0 ≡ u.0.rt_type = cc (a1.1) in
+  let imm = only_imm u.0.rt_type.rqtype z.0.ftype.mutability z.2 (rw (← eq) a1.3) in
+  (u.0.rt_type.rctype, u.0.fields_map, rw (← imm) u.1)
+
+pub reachable_abs_from_imm_points_to_imm : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {i j c : Loc} {vs : List value} →
+  wf_r_config CT Γ r h → runtime_getObj h i ≡ some (object_at Imm_r c vs) → reachable_abs CT h i j → immutable h j
+reachable_abs_from_imm_points_to_imm {c = c} {vs = vs} w obj (reachable_abs_heap dom) = (c, vs, obj)
+reachable_abs_from_imm_points_to_imm w obj (reachable_abs_step {k} dom get edge mut ass) =
+  let eq : k ≡ Imm_r = cc in
+  let old = rw eq at get in imm_step_preserves_imm w old dom edge mut
+reachable_abs_from_imm_points_to_imm w obj (reachable_abs_trans p q1) =
+  let z = reachable_abs_from_imm_points_to_imm w obj p in reachable_abs_from_imm_points_to_imm w z.2 q1
+
+pub protected_locset_all_imm : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {i j c : Loc} {vs : List value} →
+  wf_r_config CT Γ r h → runtime_getObj h i ≡ some (object_at Imm_r c vs) → protected_locset CT h i j → immutable h j
+protected_locset_all_imm = reachable_abs_from_imm_points_to_imm
+deep : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} {i j c d f : Loc} {k : q_r} {us vs : List value} →
+  runtime_getObj h i ≡ some (object_at Imm_r d us) → reachable_abs CT h i j → wf_r_config CT Γ r h →
+  stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' → runtime_getObj h j ≡ some (object_at k c vs) →
+  protected_field_condition CT c f mt → unchanged h' j k c vs f
+deep {k = k} root path w ty ev obj prot =
+  let u = protected_locset_all_imm w root path in
+  let eq : k ≡ Imm_r = cc (obj, u.2) in
+  let start = rw eq at obj in
+  rw eq (shallow_abstract_immutability start w ty ev prot)
+
+pub abstract_state_preservation : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} {i j c d f : Loc} {k : q_r} {us vs : List value} →
+  runtime_getObj h i ≡ some (object_at Imm_r d us) → reachable_abs CT h i j → wf_r_config CT Γ r h →
+  stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' → runtime_getObj h j ≡ some (object_at k c vs) →
+  (sf_assignability_rel CT c f Final ⊎ sf_assignability_rel CT c f RDA) → unchanged h' j k c vs f
+abstract_state_preservation root path w ty ev obj p =
+  deep root path w ty ev obj (elim p [ inl fin ↦ inl fin | inr rda ↦ inr (inl rda) ])
+
+pub abstract_state_preservation_with_end : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} {i j c d f : Loc} {k : q_r} {us vs ws : List value} →
+  runtime_getObj h i ≡ some (object_at Imm_r d us) → reachable_abs CT h i j → wf_r_config CT Γ r h →
+  stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' → runtime_getObj h j ≡ some (object_at k c vs) →
+  runtime_getObj h' j ≡ some (object_at k c ws) → (sf_assignability_rel CT c f Final ⊎ sf_assignability_rel CT c f RDA) → gget vs f ≡ gget ws f
+abstract_state_preservation_with_end root path w ty ev obj last p =
+  let u = abstract_state_preservation root path w ty ev obj p in cc (last, u.1, u.2)
+
+pub concrete_state_preservation : {CT : class_table} {Γ Δ : s_env} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} {i j c d f : Loc} {k : q_r} {us vs : List value} →
+  runtime_getObj h i ≡ some (object_at Imm_r d us) → reachable_abs CT h i j → wf_r_config CT Γ r h →
+  stmt_typing CT Γ ConcreteState s Δ → eval_stmt CT r h s OK r' h' → runtime_getObj h j ≡ some (object_at k c vs) →
+  unchanged h' j k c vs f
+concrete_state_preservation {f = f} root path w ty ev obj = deep {f = f} root path w ty ev obj (inr (inr (inl refl)))

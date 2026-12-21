@@ -332,3 +332,11 @@ The Rocq instance follows by using the input environment as the output.
 Allocation checks constructor arguments using the abstract call table,
 then uses class-bound agreement to interpret the declared field types.
 The benchmark includes each module's imports and excludes tool installation.
+
+### AnTT abstract and concrete state
+
+Strict.unchanged compares optional field lookups and includes the final
+object witness. The proof splits writes by location and field. It transports
+strict assignability to dynamic callees and uses preservation_pico in the
+sequence case. Immutable.reachable_abs retains both restrictions on edges.
+Only the mutability restriction is needed to propagate immutability.
