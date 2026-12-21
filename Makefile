@@ -35,3 +35,7 @@ fstar:
 	FSTAR="$(FSTAR)" python3 benchmarks/check-fstar.py
 fstar-audit:
 	FSTAR="$(FSTAR)" python3 benchmarks/check-fstar.py --measure
+
+.PHONY: agda-audit
+agda-audit:
+	XDG_DATA_HOME="$(abspath .tools/data)" AGDA="$(AGDA)" python3 benchmarks/audit-agda.py

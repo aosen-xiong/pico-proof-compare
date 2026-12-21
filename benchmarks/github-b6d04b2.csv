@@ -1,0 +1,8 @@
+system,status,samples,median_s,min_s,max_s,seconds_json,version,cpu,cores,sha,command
+Rocq,passed,3,63.575,62.915,64.350,"[64.35, 63.5745, 62.9148]","The Rocq Prover, version 9.1.1",AMD EPYC 7763 64-Core Processor,2,b6d04b2a967f6389d41081c383f562c69bc7aab2,cd rocq && rocq makefile -f _RocqProject -o CoqMakefile && make -f CoqMakefile -j2
+Lean,passed,3,11.997,11.693,12.378,"[12.3784, 11.9973, 11.6925]","Lean (version 4.37.0, x86_64-unknown-linux-gnu, commit 8ace68f13a4e75a6379035dc8cb6366221ca8c1d, Release)",Intel(R) Xeon(R) 6975P-C,2,b6d04b2a967f6389d41081c383f562c69bc7aab2,cd lean && lake build
+AnTT,passed,3,6.730,6.187,7.602,"[6.7296, 7.6023, 6.1867]",3237c1496bb7566637d2bacf51c67d8c984d4e56-debug,INTEL(R) XEON(R) PLATINUM 8573C,2,b6d04b2a967f6389d41081c383f562c69bc7aab2,cd antt && antt check --no-cache src
+Agda,passed,3,7.927,7.437,8.644,"[8.6438, 7.9268, 7.4367]",Agda version 2.9.0,AMD EPYC 7763 64-Core Processor,2,b6d04b2a967f6389d41081c383f562c69bc7aab2,cd agda && agda --safe --ignore-interfaces Pico.agda
+Isabelle,passed,3,83.958,83.629,84.575,"[84.575, 83.6295, 83.9582]",Isabelle2026,AMD EPYC 7763 64-Core Processor,2,b6d04b2a967f6389d41081c383f562c69bc7aab2,isabelle build -c -D isabelle
+Dafny,passed,3,53.362,53.290,53.826,"[53.3622, 53.8257, 53.2896]",4.11.0+fcb2042d6d043a2634f0854338c08feeaaaf4ae2 / Z3 version 4.15.4 - 64 bit,AMD EPYC 9V45 96-Core Processor,2,b6d04b2a967f6389d41081c383f562c69bc7aab2,"dafny verify --solver-path ""$(command -v z3)"" --verification-time-limit 120 dafny/*.dfy"
+F*,passed,3,35.583,35.462,36.578,"[36.5775, 35.5825, 35.4615]",F* 2026.12.20,AMD EPYC 7763 64-Core Processor,2,b6d04b2a967f6389d41081c383f562c69bc7aab2,python3 benchmarks/check-fstar.py --project-only
