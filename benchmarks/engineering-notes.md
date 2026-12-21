@@ -707,3 +707,10 @@ The F* runtime uses indexed pairs for heap fields and the static/runtime
 environment correspondence. A successful read retrieves a field witness
 through inheritance and transports the slot typing to the expression view.
 Expression evaluation retains explicit input and output states.
+
+In the F* big-step relation the two non-null write rules share an indexed
+constructor whose result depends on the runtime assignability. The call
+constructor similarly branches on the body outcome. A null placeholder
+for the unused exceptional return value is internal to the derivation.
+Failures retain the callee state exactly as in Rocq. The old-object proof
+generalizes to all outcomes and returns the final object as a witness.

@@ -107,3 +107,4 @@ Phase 2 adds 14 checked lookup and inheritance proofs (60 total).
 Statement and expression typing, class-table well-formedness and dispatch add 11 checked results (71 total).
 The 24 signature refinement results complete Phase 2 (95 total).
 Phase 3 begins with 18 runtime results, including expression preservation (113 total).
+Big-step statement determinism and runtime type persistence are checked (115 total).
