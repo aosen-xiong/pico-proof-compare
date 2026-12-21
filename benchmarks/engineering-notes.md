@@ -593,3 +593,13 @@ establishes agreement between the concrete runtime qualifier and the bound
 at each superclass. This permits return values to cross a chain of overrides.
 The receiver address is invariant for successful typed statements. This
 does not assert an unchanged environment on exceptional returns.
+
+### Isabelle field updates and allocation
+
+The relation grows preserves successful runtime type lookups, so a
+single argument transports both slot and variable typing. Each write
+retains the object's runtime type. The new field value is checked against
+the inherited field declaration. Allocation composes two pointwise list
+relations through the constructor parameters before moving the initialized
+fields to the extended heap. The three exported write lemmas share one
+scope-polymorphic proof.

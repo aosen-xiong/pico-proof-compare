@@ -1,1 +1,1 @@
-session Pico = HOL + theories Properties
+session Pico = HOL + theories HeapChange
