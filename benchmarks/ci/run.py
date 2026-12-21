@@ -18,7 +18,8 @@ COMMANDS = {
              "cd antt && antt check --no-cache src"),
     "agda": ("Agda", "agda --version", "cd agda && agda --safe --ignore-interfaces Pico.agda"),
     "isabelle": ("Isabelle", "isabelle version", "isabelle build -c -D isabelle"),
-    "dafny": ("Dafny", "dafny --version", "dafny verify dafny/*.dfy"),
+    "dafny": ("Dafny", 'echo "$(dafny --version) / $(z3 --version)"',
+              'dafny verify --solver-path "$(command -v z3)" --verification-time-limit 120 dafny/*.dfy'),
     "fstar": ("F*", "fstar.exe --version", "python3 benchmarks/check-fstar.py --project-only"),
 }
 OUT = Path("timings")

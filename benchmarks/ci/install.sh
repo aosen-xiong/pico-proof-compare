@@ -16,8 +16,13 @@ add_bin() {
 }
 case "$1" in
   rocq)
-    opam install -y coq.9.1.1
-    opam var bin >> "$GITHUB_PATH"
+    # Official Rocq 9.1.1 amd64 image. Keep container startup outside the timer.
+    image=rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
+    docker run -d --name pico-rocq --entrypoint sleep -v "$GITHUB_WORKSPACE:/src:ro" "$image" infinity
+    if ! docker exec pico-rocq python3 --version; then
+      docker exec -u root pico-rocq sh -ec 'apt-get update && apt-get install -y python3'
+    fi
+    docker exec pico-rocq sh -ec 'mkdir /tmp/pico; cd /tmp/pico; ln -s /src/rocq .; ln -s /src/benchmarks .'
     ;;
   lean)
     download https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz \
@@ -30,6 +35,8 @@ case "$1" in
     ;;
   antt)
     rev=3237c1496bb7566637d2bacf51c67d8c984d4e56
+    echo "$dest/bin" >> "$GITHUB_PATH"
+    if [[ -x bin/antt && -x bin/antt-core ]]; then exit 0; fi
     git init -q
     git fetch --depth=1 https://github.com/anthropics/rattle.git "$rev"
     git checkout -q --detach FETCH_HEAD
@@ -37,7 +44,8 @@ case "$1" in
     cd antt
     CARGO_PROFILE_DEV_OVERFLOW_CHECKS=true CARGO_PROFILE_DEV_LTO=off \
       cargo +stable build --locked -p antt -p antt-core -j 2
-    echo "$PWD/target/debug" >> "$GITHUB_PATH"
+    mkdir -p "$dest/bin"
+    install -m755 target/debug/{antt,antt-core} "$dest/bin/"
     ;;
   agda)
     download https://github.com/agda/agda/releases/download/v2.9.0/Agda-v2.9.0-linux.tar.xz \
@@ -56,6 +64,10 @@ case "$1" in
       a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179
     unzip -q package
     add_bin dafny
+    echo 'z3-solver==4.15.4.0 --hash=sha256:7e103a6f203f505b8b8b8e5c931cc407c95b61556512d4921c1ddc0b3f41b08e' > solver.txt
+    python3 -m pip install --only-binary=:all: --require-hashes --target "$dest/solver" -r solver.txt
+    "$dest/solver/bin/z3" --version
+    echo "$dest/solver/bin" >> "$GITHUB_PATH"
     ;;
   fstar)
     download https://github.com/FStarLang/FStar/releases/download/v2026.12.20/fstar-v2026.12.20-Linux-x86_64.tar.gz \
