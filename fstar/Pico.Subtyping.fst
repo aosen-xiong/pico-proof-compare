@@ -47,7 +47,7 @@ let rec qualified_type_subtype_q_subtype (#t:class_table) (#a #b:qualified_type)
   (w:qualified_subtype t a b) : Lemma (qsub a.sqtype b.sqtype) (decreases w) =
   match w with
   | QSub _ _ _ | QRefl _ -> ()
-  | QTrans #_ #y #_ l r ->
+  | QTrans #_ #_ #y #_ l r ->
     qualified_type_subtype_q_subtype l;
     qualified_type_subtype_q_subtype r;
     q_subtype_trans a.sqtype y.sqtype b.sqtype

@@ -696,3 +696,9 @@ Method well-formedness carries an output environment and its return
 derivation. Dispatch computes the declaring class and a subtype path.
 The transitive case constructs the intermediate lookup before composing
 the two refinement proofs.
+
+F* refinement uses a computed qualifier bound summarizing each override
+path. A separate parameter summary selects the intermediate formal by
+index after proving equal list lengths. Reflexive closure admits Lost in
+these summaries only. The original qualifier subtyping still excludes
+Lost below itself.

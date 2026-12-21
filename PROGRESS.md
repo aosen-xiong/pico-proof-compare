@@ -105,3 +105,4 @@ F* 2026.12.20 with Z3 4.13.3 checks Phase 1, including 46 mappings and
 212 finite adaptation cases. Run `make fstar` or `make fstar-audit`.
 Phase 2 adds 14 checked lookup and inheritance proofs (60 total).
 Statement and expression typing, class-table well-formedness and dispatch add 11 checked results (71 total).
+The 24 signature refinement results complete Phase 2 (95 total).
