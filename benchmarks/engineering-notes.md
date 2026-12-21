@@ -623,3 +623,7 @@ which runtime typing excludes for immutable objects. Composition in the
 sequence case uses the intermediate field vector supplied by the first
 induction hypothesis. Abstract reachability propagates immutability along
 RDM and immutable fields.
+
+The Writes theory isolates the strict-scope receiver restriction. The two
+direct field-write regressions reuse the corresponding big-step rules.
+The sequence examples check the intermediate state and exception outcome.

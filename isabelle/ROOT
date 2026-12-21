@@ -1,1 +1,1 @@
-session Pico = HOL + theories Immutable
+session Pico = HOL + theories Writes

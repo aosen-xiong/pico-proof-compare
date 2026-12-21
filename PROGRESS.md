@@ -94,4 +94,4 @@ only checked the earlier 347-declaration snapshot.
 
 Isabelle2026/HOL verifies 46 foundation results, 49 static semantics results, 20 Bigstep results, 16 reachability results, 57 Properties results, eight soundness results and 212 finite adaptation
 equations. Run `make isabelle` for the Pico session or `make isabelle-audit`
-for the regression suite and measurements. Phases 1 through 4 are verified. Phase 5 adds eight verified results for abstract and concrete state preservation (204 total, 13 of 20 public). Readonly and transitive preservation remain open. F* is scheduled after the other six systems.
+for the regression suite and measurements. Phases 1 through 4 are verified. Phase 5 adds eight verified results for abstract and concrete state preservation plus six strict-scope write lemmas and five execution regressions (215 total, 14 of 20 public). Readonly and transitive preservation remain open. F* is scheduled after the other six systems.
