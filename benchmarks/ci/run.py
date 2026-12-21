@@ -12,7 +12,8 @@ import tempfile
 import time
 
 COMMANDS = {
-    "rocq": ("Rocq", "coqc --version", "make -C rocq -j2"),
+    "rocq": ("Rocq", "rocq --version",
+             "cd rocq && rocq makefile -f _RocqProject -o CoqMakefile && make -f CoqMakefile -j2"),
     "lean": ("Lean", "cd lean && lean --version", "cd lean && lake build"),
     "antt": ("AnTT", "echo 3237c1496bb7566637d2bacf51c67d8c984d4e56-debug",
              "cd antt && antt check --no-cache src"),

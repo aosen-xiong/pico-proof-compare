@@ -22,6 +22,9 @@ case "$1" in
     if ! docker exec pico-rocq python3 --version; then
       docker exec -u root pico-rocq sh -ec 'apt-get update && apt-get install -y python3'
     fi
+    docker exec pico-rocq opam switch list
+    docker exec pico-rocq opam exec -- rocq --version
+    docker exec pico-rocq opam list --installed
     docker exec pico-rocq sh -ec 'mkdir /tmp/pico; cd /tmp/pico; ln -s /src/rocq .; ln -s /src/benchmarks .'
     ;;
   lean)
