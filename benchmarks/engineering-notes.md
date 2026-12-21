@@ -470,3 +470,13 @@ The no-mutation proof uses preservation for a successful sequence prefix.
 A failed call can only propagate a mutation exception from its body, so
 the induction hypothesis applies with the verified callee frame. These
 proofs use neither a depth bound nor an explicit operational stack.
+
+### Agda confinement and immutable state
+
+Confinement proves closure of the reachable region and equality of every
+old object outside it in one induction covering all outcomes. Immutable
+tracks a protected field or a strict method scope. A successful write
+cannot hit a final or receiver-dependent slot of an immutable object.
+A strict scope requires a mutable receiver. Scope subtyping preserves
+that restriction through dynamic dispatch. Abstract reachability then
+extends the one-object theorem to every protected location.

@@ -87,6 +87,10 @@ with tempfile.TemporaryDirectory() as tmp:
                                       'created created-agrees init-one initialize creation-args this-ref').split()),
                        ('Preservation',('pass-list self-rdm pass-self static-frame declaring safe-scope call-result '
                                         'resume allowed-mode runtime-write forbidden write-safe').split()),
+                       ('Confinement',('slot-dom outside update-origin snoc-origin too-big apart sealed-write sealed-new '
+                                       'snoc-closed cons-closed returned-closed write-confined confine in-range').split()),
+                       ('Immutable',('strict-mut scope-sub dynamic-scope guard-sub end-eq unchanged-write not-final '
+                                     'write-mode distinct-write frozen-slot preserve-immutable').split()),
                        ('Pico',[])]:
         path = Path('agda',name+'.agda')
         target = Path(tmp,path.name)
