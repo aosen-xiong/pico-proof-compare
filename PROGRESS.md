@@ -92,4 +92,6 @@ The proof uses nested frame labels and leaves the big-step judgment unchanged.
 Run `make antt-native` locally. The second kernel requires Linux and has
 only checked the earlier 347-declaration snapshot.
 
-Isabelle/HOL has an unchecked starter. F* is scheduled after the other six systems.
+Isabelle2026/HOL verifies the 46 Phase 1 results and 212 finite adaptation
+equations. Run `make isabelle` for the Pico session or `make isabelle-audit`
+for the regression suite and measurements. Phases 2 through 5 are pending. F* is scheduled after the other six systems.

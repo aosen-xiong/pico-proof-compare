@@ -1,2 +1,2 @@
 session Pico = HOL +
-  theories Qualifiers
+  theories Subtyping

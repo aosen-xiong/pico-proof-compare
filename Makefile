@@ -9,8 +9,14 @@ lean:
 	cd lean && lake build
 agda:
 	cd agda && XDG_DATA_HOME="$(abspath .tools/data)" $(AGDA) --safe Pico.agda
+ifneq (,$(wildcard .tools/Isabelle2026/bin/isabelle))
+ISA_ENV := env USER_HOME="$(abspath .tools/isa-pico)" PATH="$(abspath .tools/Isabelle2026/bin):$(PATH)"
+endif
 isabelle:
-	isabelle build -D isabelle
+	$(ISA_ENV) isabelle build -D isabelle
+.PHONY: isabelle-audit
+isabelle-audit:
+	$(ISA_ENV) python3 benchmarks/check-isabelle.py
 dafny:
 	dafny verify dafny/*.dfy
 

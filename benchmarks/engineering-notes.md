@@ -496,3 +496,35 @@ The public theorems retain the original reachability and lookup premises.
 This proof leaves the evaluation rules unchanged and does not establish
 equivalence with Rocq's live histories. The two public lemmas quantified
 over arbitrary admissible histories remain unmapped.
+
+### Isabelle/HOL foundations
+
+Isabelle2026 uses pairs for qualified and runtime types, datatypes with
+selectors for declarations, and lists for environments. Single-field
+wrappers for constructor definitions, constructor bodies and runtime
+environments are erased. Natural-number names remain list indices.
+The option-valued lookup guards HOL's total list indexing with a length
+test. HOL list update, list_all and list_all2 implement Rocq update,
+Forall and Forall2 (also the boolean forallb2). The concrete scope order
+has the same six rule schemas as the reference. Base and qualified
+subtyping use inductive rules, including explicit transitivity.
+
+The 46 mappings count specialized instances of generic list facts.
+For example getVal and runtime_getVal coincide after wrapper erasure.
+The lemmas commands instantiate or rename checked facts without adding
+axioms. The two extra facts generalize lookup after appending one element.
+The finite comparison generates a separate theory with 212 simp proofs.
+The trusted base is Isabelle/HOL and its imported Main theories.
+
+Each measured session starts from the prebuilt HOL image and checks
+the target with its transitive imports. These wall times include JVM
+startup and overlap across targets. Do not sum them. RSS is the process
+high-water mark returned by wait4 on macOS. Proof lines count by, using
+and lemmas lines. The remaining nonblank lines count as specification.
+
+The project-local CLI uses OpenJDK 25 and two threads. This sandbox
+denies the hardware CPU query. The local Scala build sets the optional
+Nitpick Kodkod startup thread default to two, with the JVM property
+isabelle.threads also set to two. Naproche is excluded from startup.
+The ML kernel, HOL image and proof rules are unchanged. An ordinary
+installation can use the standard Isabelle command on PATH.
