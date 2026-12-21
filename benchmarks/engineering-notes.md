@@ -731,3 +731,9 @@ HeapChange factors the two heap operations through a record of domain
 growth and preservation of runtime types at old indices. Field writes
 transport the changed slot and allocation constructs the fresh slot vector
 by simultaneous recursion over constructor and argument witnesses.
+
+F* preservation recurses on successful evaluation evidence. The sequence
+case feeds its intermediate configuration directly into the second proof.
+The mutation exception proof reuses preservation for the successful first
+statement. Calls use the method body witness returned by dispatch and
+restore the caller via heap growth.
