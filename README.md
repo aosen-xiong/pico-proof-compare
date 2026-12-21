@@ -8,7 +8,7 @@ This repository compares mechanizations of the same PICO calculus. Start with [q
 | antt | Rattle / AnTT | All five phases verified natively, with 254 mapped statements. Linux dual-kernel rerun pending. See [coverage](antt/NEXT-STAGE.md). |
 | lean | Lean 4 | See [progress](PROGRESS.md) |
 | agda | Agda | All five phases verified in safe mode with 254 mapped statements |
-| isabelle | Isabelle/HOL | Phases 1 through 3 verified with 188 mapped results |
+| isabelle | Isabelle/HOL | Phases 1 through 4 verified with 196 mapped results |
 | dafny | Dafny | See [progress](PROGRESS.md) |
 | fstar | F* | Scheduled after the other six systems |
 

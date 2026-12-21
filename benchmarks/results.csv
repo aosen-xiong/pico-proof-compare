@@ -158,3 +158,5 @@ Isabelle,Isabelle2026,arm64,Runtime,6fe303ecd27cb6e82e7255986581b983f320156038c6
 Isabelle,Isabelle2026,arm64,Reachability,7956545f01f7063421950ed9a2483ada5be068bab29f5bf28ca0db27c306f731,54,66,8,16,6,24.107,1081409536,HOL / session including imports
 Isabelle,Isabelle2026,arm64,Properties,513024d2627054bc471cdd7e0a03fa1509d1dce02820fda3cc3be4ab8ac9e8db,163,170,1,53,12,28.749,1169883136,HOL / session including imports
 Isabelle,Isabelle2026,arm64,HeapChange,1f2226319aad7462b97a82985e98def711be448d7543c6d63852f4343e05ebf5,72,125,2,4,19,33.6,1292025856,HOL / session including imports
+Isabelle,Isabelle2026,arm64,CallFrame,c0c296020597e3096e7877dbf3f1dac6ed08368ee77252a42faa8b3985b6f2f1,39,72,0,5,6,39.86,1175732224,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Soundness,a9ab4af1eca93b75c20a97c2a0c218810f245312fac8f377414ca7e2dc3f6fec,28,78,0,3,5,40.127,1151467520,HOL / session including imports

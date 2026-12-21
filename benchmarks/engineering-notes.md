@@ -603,3 +603,13 @@ the inherited field declaration. Allocation composes two pointwise list
 relations through the constructor parameters before moving the initialized
 fields to the extended heap. The three exported write lemmas share one
 scope-polymorphic proof.
+
+### Isabelle soundness
+
+The static callee frame proof is parameterized by scope. Its two instances
+select abstract and readonly viewpoint adaptation. The dynamic frame uses
+the lookup refinement theorem and receiver subtyping. The call postcondition
+moves the caller environment to the post-heap and transports the typed
+return value back to the caller's qualifier context. A single induction
+on evaluation excludes MUTATIONEXP and establishes configuration typing
+conditional on OK. NPE remains a possible outcome.
