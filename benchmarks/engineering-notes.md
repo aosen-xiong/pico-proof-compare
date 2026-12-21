@@ -584,3 +584,12 @@ target bound on each edge. Decision procedures are represented as Boolean
 functions with correctness equations in HOL. Five code_simp proofs test
 a cycle, an unreachable target, a dangling reference, an empty heap and
 a two-edge path.
+
+### Isabelle runtime properties
+
+The frame proof transports argument typing along contravariant parameter
+subtyping using list_all2_trans. A separate induction on base subtyping
+establishes agreement between the concrete runtime qualifier and the bound
+at each superclass. This permits return values to cross a chain of overrides.
+The receiver address is invariant for successful typed statements. This
+does not assert an unchanged environment on exceptional returns.

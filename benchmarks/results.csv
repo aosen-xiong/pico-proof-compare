@@ -156,3 +156,4 @@ Isabelle,Isabelle2026,arm64,ViewpointAdaptation,d73e193a856cb2d3bee30a5304f98bae
 Isabelle,Isabelle2026,arm64,Bigstep,d8ab7013b6a65e55644f4ac9aa2a09817782dd6aeefb2824905244a38b252224,38,13,1,2,9,23.441,1036681216,HOL / session including imports
 Isabelle,Isabelle2026,arm64,Runtime,6fe303ecd27cb6e82e7255986581b983f320156038c6eaab33c62a5f0233b8a2,84,44,18,18,3,26.556,1070563328,HOL / session including imports
 Isabelle,Isabelle2026,arm64,Reachability,7956545f01f7063421950ed9a2483ada5be068bab29f5bf28ca0db27c306f731,54,66,8,16,6,24.107,1081409536,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Properties,513024d2627054bc471cdd7e0a03fa1509d1dce02820fda3cc3be4ab8ac9e8db,163,170,1,53,12,28.749,1169883136,HOL / session including imports

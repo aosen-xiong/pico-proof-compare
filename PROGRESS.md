@@ -92,6 +92,6 @@ The proof uses nested frame labels and leaves the big-step judgment unchanged.
 Run `make antt-native` locally. The second kernel requires Linux and has
 only checked the earlier 347-declaration snapshot.
 
-Isabelle2026/HOL verifies 46 foundation results, 49 static semantics results, 20 Bigstep results, 16 reachability results and 212 finite adaptation
+Isabelle2026/HOL verifies 46 foundation results, 49 static semantics results, 20 Bigstep results, 16 reachability results, 53 Properties results and 212 finite adaptation
 equations. Run `make isabelle` for the Pico session or `make isabelle-audit`
 for the regression suite and measurements. Phase 3 is in progress. Phases 4 and 5 are pending. F* is scheduled after the other six systems.

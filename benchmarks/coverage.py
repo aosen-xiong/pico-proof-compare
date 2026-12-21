@@ -46,7 +46,7 @@ for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Da
         assert len(targets) == len(names)
     if system == "Isabelle":
         facts = {module + "." + name for module, file in sources.items()
-                 for name in re.findall(r"^lemmas? (\w+)", file.read_text(), re.M)}
+                 for name in re.findall(r"^lemmas? ([\w\x27]+)", file.read_text(), re.M)}
         targets = {r["isabelle"] for r in mappings}
         assert targets <= facts and len(targets) == len(names), targets - facts
         print(f"Isabelle covers {len(names)} results including {len(names & public)}/{len(public)} public results")

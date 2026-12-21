@@ -1,1 +1,1 @@
-session Pico = HOL + theories Reachability
+session Pico = HOL + theories Properties

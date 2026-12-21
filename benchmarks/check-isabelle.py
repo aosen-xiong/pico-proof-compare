@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for source in sources:
         text = source.read_text()
         assert not re.search(r"\b(sorry|oops|axiomatization|skip_proofs|quick_and_dirty)\b", text)
-        facts = set(re.findall(r"^(?:lemmas?|inductive_cases) (\w+)", text, re.M)) - {"vpa_defs"}
+        facts = set(re.findall(r"^(?:lemmas?|inductive_cases) ([\w\x27]+)", text, re.M)) - {"vpa_defs"}
         mapped = {r["isabelle"].split(".")[1] for r in mapping
                   if r["isabelle"].startswith(source.stem + ".")}
         assert mapped <= facts, mapped - facts
