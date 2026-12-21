@@ -40,7 +40,7 @@ jobs:
         run: |
           if [[ "${{ matrix.system }}" == rocq ]]; then
             trap 'docker cp pico-rocq:/tmp/pico/timings . || true' EXIT
-            docker exec -e REPEATS -w /tmp/pico pico-rocq opam exec -- python3 benchmarks/ci/run.py rocq
+            docker exec -e REPEATS -e GITHUB_SHA -w /tmp/pico pico-rocq opam exec -- python3 benchmarks/ci/run.py rocq
           else
             python3 benchmarks/ci/run.py "${{ matrix.system }}"
           fi
