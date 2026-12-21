@@ -653,3 +653,8 @@ uses one fixed type, nat. Zero denotes the new frame and Suc embeds each
 caller label. Projecting zero to the receiver label and Suc to its argument
 preserves heap edges. Both directions are checked for all four field
 qualifiers. Labels are ghost data external to the evaluation relation.
+
+LabelHeap uses confinement of raw edge targets to transport all old graph
+facts when the fresh location gets a label. The allocation proof first
+transports the argument environment, so it can reuse the same constructor
+link lemma without a second traversal of the arguments.
