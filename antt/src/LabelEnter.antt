@@ -1,0 +1,103 @@
+from Prim.Native.Nat use zero, suc
+from std.List use List, ◌∷◌
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl, ap
+from std.Logic use ◌≢◌, inl, inr
+from pico.Bigstep use r_basetype, qualifier_typable_context, wf_r_typable, wf_r_config, frame, Forall2_length
+from pico.Calls use typed_call_target
+from pico.Dispatch use method_signature_refinement_params_length, is_rdm_or_bot, method_signature_refinement_parameter_rdm_or_bot
+from pico.Helpers use runtime_getObj, runtime_getVal, static_getType, runtime_lookup_list, gget_dom, gget_Some, Forall2, Forall_nth_error, Forall2_nth_error
+from pico.LabelSteps use marked, marked_args, disjoint
+from pico.Labels use Palette, enter, paint, tag, heap_ok, env_ok, tag_sub, tag_access
+from pico.Strict use wf_config_variable_typable
+from pico.Subtyping use gget, qualified_type_subtype, qualified_type_subtype_q_subtype
+from pico.Syntax use q, Mut, Imm, RDM, RO, Lost, Bot, qualified_type, s_env, SCall, method_scope, readonly_state_method_scope, method_sig, method_def, class_table, q_r, Mut_r, Imm_r, Loc, value, Iot, r_env, Obj, heap
+from pico.Targets use runtime_call_signature_refines, typed_safe_call_runtime_no_mutable_roots
+from pico.Typing use FindMethodWithName, method_signature_refinement, is_nonmutable_qualifier, signature_has_no_mutable_roots, stmt_typing, ST_Call, ST_Call_readonly_state
+from pico.ViewpointAdaptation use vpa_mutability_qq_readonly_state, vpa_mutability_tt_readonly_state, vpa_mutability_runtime
+
+rdm_arg : (P : Palette) (x y : P.Label) (p z : q) → tag P p x →
+  tag P (vpa_mutability_qq_readonly_state p z) y → vpa_mutability_qq_readonly_state p z ≢ Lost →
+  is_rdm_or_bot z → y ≡ x
+unfolding vpa_mutability_qq_readonly_state
+rdm_arg P x y Mut z recv arg n (inl e) = let a1 = rw e at arg in cc
+rdm_arg P x y Mut z recv arg n (inr e) = absurd (rw e at arg)
+rdm_arg P x y Imm z recv arg n (inl e) = let a1 = rw e at arg in cc
+rdm_arg P x y Imm z recv arg n (inr e) = absurd (rw e at arg)
+rdm_arg P x y RDM z recv arg n (inl e) = let a1 = rw e at arg in cc
+rdm_arg P x y RDM z recv arg n (inr e) = absurd (rw e at arg)
+rdm_arg P x y RO z recv arg n (inl e) = absurd (n (rw e refl))
+rdm_arg P x y RO z recv arg n (inr e) = absurd (rw e at arg)
+rdm_arg P x y Lost z recv arg n (inl e) = absurd (n (rw e refl))
+rdm_arg P x y Lost z recv arg n (inr e) = absurd (rw e at arg)
+rdm_arg P x y Bot z recv arg n (inl e) = absurd recv
+rdm_arg P x y Bot z recv arg n (inr e) = absurd (rw e at arg)
+
+arg_same : (P : Palette) (L : paint P) {CT : class_table} {t : qualified_type} {x y : method_sig} {ts : s_env}
+  {vs : List value} (i j f : Loc) (u : qualified_type) → tag P t.sqtype (L i) → method_signature_refinement CT x y →
+  Forall2 (marked P L) vs ts → Forall2 (λ v z. qualified_type_subtype CT v (vpa_mutability_tt_readonly_state t z)) ts y.mparams →
+  gget x.mparams f ≡ some u → gget vs f ≡ some (Iot j) → u.sqtype ≡ RDM → L j ≡ L i
+unfolding vpa_mutability_tt_readonly_state
+arg_same P L {CT} {t} {x} {y} {ts} {vs} i j f u recv ref vals sub get val eq =
+  let d = gget_dom x.mparams f u get in
+  let dom = rw (method_signature_refinement_params_length ref) at d in
+  let p = gget_Some y.mparams f dom in
+  let parent = method_signature_refinement_parameter_rdm_or_bot f u p.0 ref get p.1 (inl eq) in
+  let arg = gget_Some ts f (rw (Forall2_length sub) dom) in
+  let ok = Forall2_nth_error (marked P L) f (Iot j) arg.0 vals val arg.1 j refl in
+  let rel = Forall2_nth_error (λ v z. qualified_type_subtype CT v (vpa_mutability_tt_readonly_state t z))
+    f arg.0 p.0 sub arg.1 p.1 in
+  let qs = qualified_type_subtype_q_subtype rel in
+  rdm_arg P (L i) (L j) t.sqtype p.0.sqtype recv (tag_sub P (L j) ok qs) (tag_access P (L j) ok qs) parent
+
+imm_color : (P : Palette) (L : paint P) {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {x j : Loc} {u : qualified_type} →
+  wf_r_config CT Γ r h → heap_ok P CT h L → static_getType Γ x ≡ some u →
+  runtime_getVal r x ≡ some (Iot j) → u.sqtype ≡ Imm → L j ≡ P.low
+unfolding vpa_mutability_runtime
+imm_color P L {CT} {h = h} {j = j} {u = u} w hp st val eq =
+  let z = wf_config_variable_typable w st val in
+  step (runtime_getObj h j) refl z.0 z.1
+  where
+    only : (v k : q_r) → qualifier_typable_context v Imm k → v ≡ Imm_r
+    only Imm_r k p = refl
+    only Mut_r Mut_r p = absurd p
+    only Mut_r Imm_r p = absurd p
+    step : (a1 : Option Obj) → runtime_getObj h j ≡ a1 → (k : q_r) → wf_r_typable CT h j u k → L j ≡ P.low
+    step none get k p = absurd (rw get at p)
+    step (some o) get k p =
+      let v = rw get at p in hp.0 j o get (only o.rt_type.rqtype k (rw (← eq) v.1))
+
+pub root_nonmut : (ms : method_sig) (f : Loc) (t : qualified_type) → signature_has_no_mutable_roots ms →
+  gget (ms.mreceiver ∷ ms.mparams) f ≡ some t → is_nonmutable_qualifier t.sqtype
+root_nonmut ms zero t roots st = let eq : t ≡ ms.mreceiver = cc in rw eq roots.0
+root_nonmut ms (suc f) t roots st = Forall_nth_error (λ u. is_nonmutable_qualifier u.sqtype) f t roots.1 st
+
+pub enter_env : (P : Palette) (L : paint P) {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {x m y i c : Loc} {zs : List Loc} {vs : List value} {d : method_def} →
+  wf_r_config CT Γ r h → heap_ok P CT h L → env_ok P Γ r L → readonly_state_method_scope mt →
+  stmt_typing CT Γ mt (SCall x m y zs) Δ → runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c →
+  FindMethodWithName CT c m d → runtime_lookup_list r zs ≡ some vs →
+  env_ok (enter P (L i)) (d.msignature.mreceiver ∷ d.msignature.mparams) (frame i vs) (λ j. some (L j))
+enter_env P L w hp env safe (ST_Call g gx gy st th find ne sub rc args scope) val base dyn rt =
+  absurd (disjoint safe (elim scope [ inl e ↦ inl e | inr p ↦ inr p.0 ]))
+enter_env P L {CT} {Γ} {r = r} {h = h} {y = y} {i = i} {zs = zs} {vs = vs} {d = d} w hp env safe
+  (ST_Call_readonly_state {ats} {Ty} {md} g gx gy st th find ne na nc sub rc args a1 a2 scope) val base dyn rt =
+  let ty = ST_Call_readonly_state g gx gy st th find ne na nc sub rc args a1 a2 scope in
+  let roots = typed_safe_call_runtime_no_mutable_roots w ty safe val base dyn in
+  let cfg = (typed_call_target w ty val base dyn rt).8 in
+  let ref = runtime_call_signature_refines w gy val base dyn find in
+  let vals = marked_args P L Γ r zs vs ats env st rt in
+  let recv = env y Ty i gy val in
+  λ f u j get v. elim (root_nonmut d.msignature f u roots get) [
+    inl ro ↦ rw ro tt
+    | inr rest ↦ elim rest [
+      inl lost ↦ rw lost tt
+      | inr last ↦ elim last [
+        inl rdm ↦ rw rdm (ap some (same f u j get v rdm (λ l. arg_same P L {t = Ty} i j l u recv ref vals args)))
+        | inr imm ↦ rw imm (ap some (imm_color P L cfg hp get v imm)) ] ] ]
+  where
+    same : (f : Loc) (u : qualified_type) (j : Loc) →
+      gget (d.msignature.mreceiver ∷ d.msignature.mparams) f ≡ some u → gget (Iot i ∷ vs) f ≡ some (Iot j) → u.sqtype ≡ RDM →
+      ((l : Loc) → gget d.msignature.mparams l ≡ some u → gget vs l ≡ some (Iot j) → u.sqtype ≡ RDM → L j ≡ L i) → L j ≡ L i
+    same zero u j get v eq arg = cc
+    same (suc l) u j get v eq arg = arg l get v eq

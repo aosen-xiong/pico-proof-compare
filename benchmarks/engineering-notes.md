@@ -340,3 +340,26 @@ object witness. The proof splits writes by location and field. It transports
 strict assignability to dynamic callees and uses preservation_pico in the
 sequence case. Immutable.reachable_abs retains both restrictions on edges.
 Only the mutability restriction is needed to propagate immutability.
+
+### AnTT readonly and transitive preservation
+
+The big-step derivation supplies the recursion. Each call adds an Option
+layer to the proof labels. Existing objects get some of the old label.
+The new top label is none. The return projection sends none to the old
+receiver label. Heap edges enforce the field qualifier constraints and
+labels for existing objects are stable through sequences. This gives a
+stronger intermediate result for every old slot satisfying the protection
+condition when the initial environment is confined. The exported call
+theorems retain Rocq's reachability and method-lookup premises.
+
+LabelReturn.post_refine transports a projected tag directly up the chain of
+overrides. An immutable declaring bound forces the target label to be low.
+This avoids reasoning separately about each possible dynamic return type.
+The nested labels are proof witnesses. They do not change evaluation or
+establish Rocq's separate results quantified over arbitrary live histories.
+
+The macOS script now checks each AnTT module with imports and no cache.
+The Lib module only reexports modules. Data, record, abbreviation and
+unfoldable declarations count as definitions. Other top-level signatures
+count as results. The auxiliary count includes older declarations whose
+statement correspondence has not yet been recorded in the mapping.

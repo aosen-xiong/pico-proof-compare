@@ -19,3 +19,11 @@ pub mod Returns
 pub mod Preservation
 pub mod Strict
 pub mod Immutable
+pub mod Labels
+pub mod LabelSteps
+pub mod LabelWrite
+pub mod LabelNew
+pub mod LabelEnter
+pub mod LabelReturn
+pub mod LabelProof
+pub mod Readonly

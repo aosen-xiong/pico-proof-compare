@@ -1,0 +1,64 @@
+from native.List use length
+from native.Decide use ℕ_discrete
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use some, some_inj
+from std.Path use ◌≡◌, refl
+from std.Logic use ◌⊎◌, inl, inr
+from pico.Bigstep use wf_r_config, OK, eval_expr, EBS_Null, EBS_Val, EBS_Field, eval_stmt, uncons_map
+from pico.Extension use eval_stmt_preserves_r_muttype, address
+from pico.Helpers use runtime_getVal, static_getType, static_getType_list, runtime_lookup_list, gget_dom, gget_last, gget_last2, Forall2, Forall2_nil, Forall2_cons
+from pico.Labels use Palette, paint, tag, heap_ok, env_ok, ctx_ok, tag_read
+from pico.Locals use snoc_length
+from pico.Safety use extract_receiver_from_wf_config
+from pico.Syntax use qualified_type, s_env, expr, stmt, method_scope, AbstractState, ConcreteState, readonly_state_method_scope, class_table, Imm_r, Loc, value, Null_a, Iot, r_env, set_vars, heap
+from pico.Targets use runtime_value_base_subtype
+from pico.Typing use expr_has_type, ET_Var, ET_Field_abstract_state, ET_Field_readonly_state, stmt_typing, field_inheritance_subtyping
+
+abbrev pub marked : (P : Palette) → paint P → value → qualified_type → Type 0
+marked P L v t = (i : Loc) → v ≡ Iot i → tag P t.sqtype (L i)
+
+pub marked_args : (P : Palette) (L : paint P) (Γ : s_env) (r : r_env) (xs : List Loc) (vs : List value) (ts : s_env) →
+  env_ok P Γ r L → static_getType_list Γ xs ≡ some ts → runtime_lookup_list r xs ≡ some vs → Forall2 (marked P L) vs ts
+marked_args P L Γ r [] vs ts env s u = rw (← some_inj.0 u, ← some_inj.0 s) Forall2_nil
+marked_args P L Γ r (x ∷ xs) vs ts env s u =
+  let tv = uncons_map (static_getType Γ x) (static_getType_list Γ xs) ts s in
+  let rv = uncons_map (runtime_getVal r x) (runtime_lookup_list r xs) vs u in
+  rw (rv.4, tv.4) (Forall2_cons (λ i eq. env x tv.0 i tv.2 (rw (← eq) rv.2))
+    (marked_args P L Γ r xs rv.1 tv.1 env tv.3 rv.3))
+
+pub disjoint : {mt : method_scope} → readonly_state_method_scope mt → ((mt ≡ AbstractState) ⊎ (mt ≡ ConcreteState)) → ⊥
+disjoint (inl a1) (inl b) = absurd cc
+disjoint (inl a1) (inr b) = absurd cc
+disjoint (inr a1) (inl b) = absurd cc
+disjoint (inr a1) (inr b) = absurd cc
+
+pub expr_tag : (P : Palette) (L : paint P) {CT : class_table} {Γ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {e : expr} {t : qualified_type} {v : value} {r' : r_env} {h' : heap} →
+  wf_r_config CT Γ r h → heap_ok P CT h L → env_ok P Γ r L → readonly_state_method_scope mt →
+  expr_has_type CT Γ mt e t → eval_expr CT r h e v OK r' h' → marked P L v t
+expr_tag P L w hp env safe ty EBS_Null j eq = absurd cc
+expr_tag P L w hp env safe (ET_Var {x} {T} g get) (EBS_Val val) j eq = env x T j get (rw (← eq) val)
+expr_tag P L w hp env safe (ET_Field_abstract_state g get fd scope) ev j eq = absurd (disjoint safe scope)
+expr_tag P L w hp env safe (ET_Field_readonly_state {x} {f} {T} {fd} g get look scope) (EBS_Field {i} {o} val obj fld) j eq =
+  let base = runtime_value_base_subtype {c = o.rt_type.rctype} w get val (rw obj refl) in
+  tag_read P (L i) (L j) T.sqtype fd.ftype.mutability (env x T i get val)
+    (hp.1 i o f fd j obj (field_inheritance_subtyping base look) (rw (← eq) fld))
+
+pub local_env : (P : Palette) (L : paint P) {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} (t : qualified_type) →
+  wf_r_config CT Γ r h → env_ok P Γ r L → env_ok P (Γ ++ (t ∷ [])) (set_vars r (r.vars ++ (Null_a ∷ []))) L
+local_env P L {Γ = Γ} {r = r} t w env x u i get val =
+  let d = gget_dom (r.vars ++ (Null_a ∷ [])) x (Iot i) val in
+  let dom = rw (snoc_length r.vars Null_a) at d in
+  let len = w.4 in
+  elim (ℕ_discrete x (length r.vars)) [
+    yes eq ↦ absurd (cc (eq, val, gget_last r.vars Null_a))
+    | no ne ↦ env x u i (rw (← gget_last2 Γ t x omega) get) (rw (← gget_last2 r.vars Null_a x omega) val) ]
+
+pub ctx_after : (P : Palette) {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap} {s : stmt} {r' : r_env} {h' : heap} →
+  wf_r_config CT Γ r h → ctx_ok P r h → stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' → ctx_ok P r' h'
+ctx_after P w ctx ty ev i addr mu =
+  let a1 = extract_receiver_from_wf_config w in
+  let e = rw (← address ty ev) at addr in
+  let eq : i ≡ a1.0 = cc (a1.2, e) in
+  let m = eval_stmt_preserves_r_muttype ev a1.4 a1.3 in
+  let same : a1.1 ≡ Imm_r = cc in ctx i e (rw (eq, ← same) a1.4)

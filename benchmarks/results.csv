@@ -85,18 +85,36 @@ Dafny,4.11.0,arm64,ViewpointAdaptation,ec50ecc3063ee235dc0e449102bc5f565029604d3
 Dafny,4.11.0,arm64,WFNOMutationEXP,c150d6c6c1e2088435365ccd99cdd126b7802f6cf8d86735eb526d5553768029,8,8,0,2,0,2.38,211238912,Dafny / Boogie / Z3
 Dafny,4.11.0,arm64,WellformednessRegression,1666ba91f78a6b35634acdc30aa1743eacc9cfe6c3429cfa18e7d5a172a0856d,29,49,6,8,0,2.807,233488384,Dafny / Boogie / Z3
 Agda,2.9.0,arm64,Qualifiers,a9109cb92c0e593b3138b6e92e57fb0e6893f5658d89b1c98cf3f840c42983ca,27,22,6,2,2,0.054,72073216,safe / builtins
-Agda,2.9.0,arm64,Syntax,a3566da5fbeef4152f0054f17c4f3466db40d6af922a6deaa50aeecb5bf4ac33,108,0,35,0,0,0.067,73482240,safe / builtins
+Agda,2.9.0,arm64,Syntax,a3566da5fbeef4152f0054f17c4f3466db40d6af922a6deaa50aeecb5bf4ac33,108,0,35,0,0,0.079,73564160,safe / builtins
 Agda,2.9.0,arm64,Subtyping,95c104d69ff0baa526d93ed1bc87a17f62784e0afe458736837af8afd0151aa8,32,15,6,5,0,0.067,76234752,safe / builtins
-Agda,2.9.0,arm64,ViewpointAdaptation,7a7d8e6a114db31b3bae1e198162f3248bcf00e3058dcbe211aa295393563356,53,7,15,7,0,0.056,74203136,safe / builtins
-Agda,2.9.0,arm64,Helpers,5e8b89a5e097da8df822658c85c4fee070c5afcf049299eb3d136f759b09ee58,94,59,13,32,4,0.144,87392256,safe / builtins
-AnTT,3237c14,arm64,Override,d32975766d60979642adf78d3aa3c6f95bb55712d1e624503375caef15619913,21,40,0,4,3,1.052,264404992,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Frames,7b88ab47fcdc0237604046f33ee53e36cd14cdeb7d669381532f85dd7879b4bf,22,67,0,3,4,1.129,280657920,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Calls,0abb4ecc41c75758d820050f44090e8fa5b23b8e348179d3a1e9e42f8181d075,73,198,2,4,12,1.225,290242560,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Locals,a3baac9a8e687aaa6ee96f558fcd1e14be9be4b5f6d11d1d4b3788232d37d241,17,54,0,4,5,1.126,276840448,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Extension,76ffe5e9c53820035dc9dc04be80cd21d9c023005f163f37ecd960a24f77fc15,28,70,1,4,10,1.186,287653888,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Writes,de7278318d745c6b8770ba0339b95404291fb250d354418e0df39a2cccfa9cc6,30,108,2,3,6,1.287,299466752,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Allocation,80353d9d5b61df40c224c32fb5c1370bb3b66e3eaea50e6e398b581cce4d556d,32,96,1,3,7,1.354,305577984,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Returns,038366976993aef329c1d7790655450f60546a5f9c554d180cc307bbaf5e9c9e,43,59,0,7,7,1.21,291553280,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Preservation,f298b98cc525994f90f7e0f6fff18ebda3e610f01afc4b371e6bd323befaa2e5,15,36,0,2,1,1.374,331104256,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Strict,6f9b1a1e76424603ff94bd173085d03b26b01cc9cb03c53c3edd97c74e6bfe95,42,80,3,5,7,1.426,327303168,macOS / new kernel / native nat
-AnTT,3237c14,arm64,Immutable,1a965c725be790c228e9d84d1dfe7004055604b6c843621cca082120980a5e3e,44,34,2,6,3,1.423,340869120,macOS / new kernel / native nat
+Agda,2.9.0,arm64,ViewpointAdaptation,7a7d8e6a114db31b3bae1e198162f3248bcf00e3058dcbe211aa295393563356,53,7,15,7,0,0.057,74203136,safe / builtins
+Agda,2.9.0,arm64,Helpers,5e8b89a5e097da8df822658c85c4fee070c5afcf049299eb3d136f759b09ee58,94,59,13,32,4,0.147,87392256,safe / builtins
+AnTT,3237c14,arm64,Allocation,7012a4ff7c0bd1c0075f811c9fc4a666cf787184bd994d2fde19acbb1e740ceb,32,96,1,3,7,1.292,316080128,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Bigstep,2c1eb79cd8c36e8afbd4a738fe2ff75ddb4b41083d5f348133c1df9ce7484236,243,628,33,5,33,1.02,262684672,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Calls,0abb4ecc41c75758d820050f44090e8fa5b23b8e348179d3a1e9e42f8181d075,73,198,2,4,12,1.198,291045376,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Dispatch,955c89dd40c6a9292ceeb8cea815d4322633e2ebc7e56131f0bcad7deb24e41d,153,387,10,0,72,1.143,278528000,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Extension,76ffe5e9c53820035dc9dc04be80cd21d9c023005f163f37ecd960a24f77fc15,28,70,1,4,10,1.23,281657344,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Frames,7b88ab47fcdc0237604046f33ee53e36cd14cdeb7d669381532f85dd7879b4bf,22,67,0,3,4,1.128,277610496,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Helpers,01ecb4ccfe992354b049b99571a2aaaf96a9ec25314a9ed82ac1836ede1bc462,105,65,14,0,36,0.765,174374912,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Immutable,1a965c725be790c228e9d84d1dfe7004055604b6c843621cca082120980a5e3e,44,34,3,6,3,1.448,343162880,macOS / new kernel / native nat
+AnTT,3237c14,arm64,LabelEnter,d395ec0ae2d1fe5af2531f988d7fee0572227256dec79383487f84dcae50be0e,21,60,0,0,5,1.463,340426752,macOS / new kernel / native nat
+AnTT,3237c14,arm64,LabelNew,78949a8f3ce87642e1bff865679180da2e3a4693b3b4f3c40436cb977cf1b20d,40,102,3,0,13,1.489,337608704,macOS / new kernel / native nat
+AnTT,3237c14,arm64,LabelProof,02a4ffdaec95b82604e6a8abce735c30bf842da34f9b1ae153091789d08f6d95,12,40,0,0,3,1.546,350109696,macOS / new kernel / native nat
+AnTT,3237c14,arm64,LabelReturn,0fd399cfcd70dcc83e734d3615d75c740d59de0e11e8dfb63e8711b0cdcbe5bd,30,89,1,0,7,1.233,305938432,macOS / new kernel / native nat
+AnTT,3237c14,arm64,LabelSteps,a8912b59ffffa5f2f33015b9e84507af39ad444348967a8fd08a85902493d2ec,13,30,1,0,5,1.214,295747584,macOS / new kernel / native nat
+AnTT,3237c14,arm64,LabelWrite,a9d02ffec18f407e8d8e6043b0a79a521f815ad925153ac8ab7546aa6702b16b,26,56,2,0,5,1.462,333103104,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Labels,cba8ed468347afeb18c38f31f8f6385112544db7a63a8fe7c0a3681cd0c59208,73,87,11,0,12,1.06,275546112,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Lib,ec0fe8c2194e96998398455bb7b08ca78e0303d35782e7de2125f9a270ddc6c4,28,0,0,0,0,0.052,42926080,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Locals,a3baac9a8e687aaa6ee96f558fcd1e14be9be4b5f6d11d1d4b3788232d37d241,17,54,0,4,5,1.148,273629184,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Override,d32975766d60979642adf78d3aa3c6f95bb55712d1e624503375caef15619913,21,40,0,4,3,1.048,271630336,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Preservation,f298b98cc525994f90f7e0f6fff18ebda3e610f01afc4b371e6bd323befaa2e5,15,36,0,2,1,1.36,334757888,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Readonly,049cd9c3ce7e548da32b44264cf5190acf921e4b3ed51e13b8177d618867d5ff,120,89,3,16,11,1.67,346996736,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Returns,038366976993aef329c1d7790655450f60546a5f9c554d180cc307bbaf5e9c9e,43,59,0,7,7,1.217,289865728,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Safety,55db3e08e227b4738a2129939332fee080c3a8ca1dac76d47e8c01b8408e510d,24,42,2,2,3,1.092,267468800,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Strict,6c2fe048bbf511d87c8614d49f2b1fdf336fa1e3b33e48a886ae12c4c7832b5d,53,86,3,8,7,1.427,328253440,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Subtyping,5eb95aaf5c1e985c0abfc45614f2a895e67da37dfaefce94b1861a1532aeeb0c,45,28,7,0,7,0.711,170164224,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Syntax,d55387c07ed7c7cbecc03066630ecb11dd05a2a52d620c1bf0c0871bbade76f7,122,0,39,0,0,0.639,153042944,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Targets,fe3b5fe0bc0e0b5b8c458e5b85d8aec9996c55089b04a65e8095a86af3954ca9,18,25,0,5,1,1.142,282361856,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Typing,26928612be9352c27068fad239fe359e59b3efded8a847704da0f1bb8f717076,264,54,38,0,20,0.79,182304768,macOS / new kernel / native nat
+AnTT,3237c14,arm64,ViewpointAdaptation,9fe6025164fcc90cfca49a4a035f18b5c82a906af59a42ac63d64e6bfcbfab68,241,24,13,0,7,0.663,152584192,macOS / new kernel / native nat
+AnTT,3237c14,arm64,Writes,de7278318d745c6b8770ba0339b95404291fb250d354418e0df39a2cccfa9cc6,30,108,2,3,6,1.314,304414720,macOS / new kernel / native nat

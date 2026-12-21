@@ -22,7 +22,7 @@ pub wf_config_variable_typable : {CT : class_table} {Γ : s_env} {r : r_env} {h 
   (k : q_r) × wf_r_typable CT h i t k
 wf_config_variable_typable w get val = let z = extract_receiver_from_wf_config w in (z.1, corr z.2 z.4 w get val)
 
-strict_mut : (p : q) (aa : a) → vpa_assignability_cs_ts p aa ≡ Assignable → p ≡ Mut
+pub strict_mut : (p : q) (aa : a) → vpa_assignability_cs_ts p aa ≡ Assignable → p ≡ Mut
 unfolding vpa_assignability_cs_ts
 strict_mut Mut Assignable e = refl
 strict_mut Mut Final e = refl
@@ -148,3 +148,22 @@ pub shallow_abstract_immutability_with_end : {CT : class_table} {Γ Δ : s_env} 
   protected_field_condition CT c f mt → gget vs f ≡ gget ws f
 shallow_abstract_immutability_with_end obj w ty ev last p =
   let u = shallow_abstract_immutability obj w ty ev p in cc (last, u.1, u.2)
+pub transitive_state_field_write_requires_mutable_receiver : {CT : class_table} {Γ Δ : s_env} {x f y : Loc} →
+  stmt_typing CT Γ TransitiveState (SFldWrite x f y) Δ →
+  (t : qualified_type) × (static_getType Γ x ≡ some t) × (t.sqtype ≡ Mut)
+transitive_state_field_write_requires_mutable_receiver ty =
+  concrete_assignability_field_write_requires_mutable_receiver (inr refl) ty
+
+pub concrete_state_write_cannot_target_immutable : {CT : class_table} {Γ Δ : s_env} {r : r_env} {h : heap}
+  {x f y i c : Loc} {vs : List value} → wf_r_config CT Γ r h →
+  stmt_typing CT Γ ConcreteState (SFldWrite x f y) Δ → runtime_getVal r x ≡ some (Iot i) →
+  runtime_getObj h i ≡ some (object_at Imm_r c vs) → ⊥
+concrete_state_write_cannot_target_immutable w ty val obj =
+  concrete_assignability_write_cannot_target_immutable (inl refl) w ty val obj
+
+pub transitive_state_write_cannot_target_immutable : {CT : class_table} {Γ Δ : s_env} {r : r_env} {h : heap}
+  {x f y i c : Loc} {vs : List value} → wf_r_config CT Γ r h →
+  stmt_typing CT Γ TransitiveState (SFldWrite x f y) Δ → runtime_getVal r x ≡ some (Iot i) →
+  runtime_getObj h i ≡ some (object_at Imm_r c vs) → ⊥
+transitive_state_write_cannot_target_immutable w ty val obj =
+  concrete_assignability_write_cannot_target_immutable (inr refl) w ty val obj

@@ -72,7 +72,7 @@ compatible Imm_r RDM_c Mut_c eq = absurd cc
 compatible Imm_r RDM_c Imm_c eq = absurd cc
 compatible Imm_r RDM_c RDM_c eq = refl
 
-ctor_fields : (b : q_c) (f : q_f) → vpa_mutability_constructor_fld b f ≡ vpa_mutability_qq_abstract_state (qc2q b) (qf2q f)
+pub ctor_fields : (b : q_c) (f : q_f) → vpa_mutability_constructor_fld b f ≡ vpa_mutability_qq_abstract_state (qc2q b) (qf2q f)
 unfolding vpa_mutability_constructor_fld vpa_mutability_qq_abstract_state
 ctor_fields Mut_c Mut_f = refl
 ctor_fields Mut_c Imm_f = refl
@@ -87,7 +87,7 @@ ctor_fields RDM_c Imm_f = refl
 ctor_fields RDM_c RO_f = refl
 ctor_fields RDM_c RDM_f = refl
 
-abbrev init_rel : class_table → q_c → qualified_type → field_def → Type 0
+abbrev pub init_rel : class_table → q_c → qualified_type → field_def → Type 0
 init_rel CT b p fd = qualified_type_subtype CT (vpa_mutability_constructor_param b p)
   (Build_qualified_type (vpa_mutability_constructor_fld b fd.ftype.mutability) fd.ftype.f_base_type)
 

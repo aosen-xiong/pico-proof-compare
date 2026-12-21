@@ -21,7 +21,7 @@ Rocq files. The [import graph](spec/dependencies.dot) points from prerequisite
 to consumer. The [rendered graph](spec/dependencies-reduced.svg) omits
 transitively redundant edges.
 
-Each port covers 18 of the 20 entries in the Rocq public manifest, including
+Lean and Dafny each cover 18 of the 20 entries in the Rocq public manifest, including
 every top-level theorem listed in the Rocq README. Two public results about
 the reference proof machinery have no direct counterpart in either port.
 
@@ -78,11 +78,13 @@ these two auxiliary invariants.
 Agda 2.9.0 checks the 46 Phase 1 results in safe mode and all 212 adaptation
 equations. Run `make agda` and `python3 benchmarks/compare-agda.py`.
 
-AnTT at 3237c14 checks 469 declarations in 21 modules on macOS arm64
-with zero holes. Phase 4 is verified. Preservation.preservation_pico and
-Preservation.well_typed_no_mutation_exp have no outstanding premises beyond
-the Rocq hypotheses. The audited mapping covers 45 results. Earlier coverage
-is listed in [NEXT-STAGE.md](antt/NEXT-STAGE.md). Abstract and concrete state preservation are checked. Readonly and transitive state preservation
-remain open. Use `make antt-native` locally or `make antt` with both kernels on Linux.
+AnTT at 3237c14 checks 570 declarations in 29 modules on macOS arm64
+with zero holes. The native checker verifies statement preservation, exclusion
+of mutation exceptions, and all four state-preservation theorems. The AnTT
+column records 76 reviewed mappings including 16/20 public statements.
+See [coverage](antt/NEXT-STAGE.md) for the separate source-name inventory.
+The proof uses nested frame labels and leaves the big-step judgment unchanged.
+Run `make antt-native` locally. The second kernel requires Linux and has
+only checked the earlier 347-declaration snapshot.
 
 Isabelle/HOL has an unchecked starter. F* is scheduled after the other six systems.

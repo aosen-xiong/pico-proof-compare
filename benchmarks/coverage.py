@@ -18,7 +18,7 @@ public = {s for s in (root / "rocq/scripts/public-theorems.txt").read_text().spl
 reference = {r["module"] + "." + r["name"] for r in inventory}
 assert public <= reference and len(reference) == len(inventory)
 covered = {}
-for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Dafny", "dafny/*.dfy")]:
+for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Dafny", "dafny/*.dfy"), ("AnTT", "antt/src/*.antt")]:
     sources = {p.stem: p for p in root.glob(pattern)}
     rows = [r for r in results if r["system"] == system]
     assert len(rows) == len(sources) and {r["module"] for r in rows} == sources.keys(), system

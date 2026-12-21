@@ -1,0 +1,143 @@
+from std.Option use Option, some
+from std.Path use ◌≡◌, refl, subst
+from std.Bool use true
+from pico.Bigstep use r_basetype, vpa_mutability_runtime_bound_agree, wf_rtypeuse, wf_r_config, put
+from pico.Dispatch use method_lookup_in_wellformed_inherited, method_signature_refinement_receiver_base
+from pico.Frames use runtime_qualifier_agrees_with_super_bound
+from pico.Helpers use runtime_getVal, static_getType, runtime_getObj_dom, bound
+from pico.LabelSteps use marked
+from pico.Labels use Palette, lower, enter, paint, tag, heap_ok, env_ok, keeps, tag_sub, env_lift, env_update
+from pico.Subtyping use q_subtype, q_refl, q_rd, q_bot, base_subtype, base_trans, qualified_type_subtype, qualified_type_subtype_q_subtype, base_subtype_domain
+from pico.Syntax use q, Mut, Imm, RDM, RO, Lost, Bot, q_c, Mut_c, Imm_c, RDM_c, qualified_type, s_env, method_sig, method_def, class_table, q_r, Mut_r, Imm_r, Loc, value, Iot, r_env, heap
+from pico.Targets use base_object, runtime_value_base_subtype, runtime_call_signature_refines
+from pico.Typing use FindMethodWithName, qc2q, method_signature_refinement, msr_refl, msr_override, msr_trans, wf_method_receiver_class
+from pico.ViewpointAdaptation use vpa_mutability_qq_abstract_state, vpa_mutability_qq_readonly_state, vpa_mutability_tt_readonly_state
+
+-- After projection, both mutable and receiver-dependent callee results
+-- have the receiver's label. Transport this fact up the override chain.
+abbrev post_tag : (P : Palette) → P.Label → P.Label → q → Type 0
+post_tag P x y Mut = y ≡ x
+post_tag P x y RDM = y ≡ x
+post_tag P x y Imm = y ≡ P.low
+post_tag P x y RO = Unit
+post_tag P x y Lost = Unit
+post_tag P x y Bot = ⊥
+
+project : (P : Palette) (x : P.Label) (n : Option P.Label) (p : q) →
+  tag (enter P x) p n → post_tag P x (lower x n) p
+project P x n Mut z = rw z refl
+project P x n RDM z = rw z refl
+project P x n Imm z = rw z refl
+project P x n RO z = tt
+project P x n Lost z = tt
+project P x n Bot z = z
+
+post_sub : (P : Palette) (x y : P.Label) {u v : q} → post_tag P x y u → q_subtype u v → post_tag P x y v
+post_sub P x y z (q_refl n) = z
+post_sub P x y z q_rd = tt
+post_sub P x y z q_bot = absurd z
+
+post_bound : (P : Palette) (x y : P.Label) (b : q_c) (p : q) → (b ≡ Imm_c → x ≡ P.low) →
+  post_tag P x y (vpa_mutability_qq_abstract_state (qc2q b) p) → post_tag P x y p
+unfolding vpa_mutability_qq_abstract_state
+post_bound P x y Mut_c Mut imm z = z
+post_bound P x y Mut_c Imm imm z = z
+post_bound P x y Mut_c RDM imm z = z
+post_bound P x y Mut_c RO imm z = z
+post_bound P x y Mut_c Lost imm z = z
+post_bound P x y Mut_c Bot imm z = z
+post_bound P x y Imm_c Mut imm z = z
+post_bound P x y Imm_c Imm imm z = z
+post_bound P x y Imm_c RDM imm z = rw (imm refl) z
+post_bound P x y Imm_c RO imm z = z
+post_bound P x y Imm_c Lost imm z = z
+post_bound P x y Imm_c Bot imm z = z
+post_bound P x y RDM_c Mut imm z = z
+post_bound P x y RDM_c Imm imm z = z
+post_bound P x y RDM_c RDM imm z = z
+post_bound P x y RDM_c RO imm z = z
+post_bound P x y RDM_c Lost imm z = z
+post_bound P x y RDM_c Bot imm z = z
+
+post_refine : (P : Palette) (a1 a2 : P.Label) {CT : class_table} {c : Loc} {x y : method_sig} →
+  method_signature_refinement CT x y → base_subtype CT c x.mreceiver.sctype →
+  ((d : Loc) → base_subtype CT c d → bound CT d ≡ some Imm_c → a1 ≡ P.low) →
+  post_tag P a1 a2 x.mret.sqtype → post_tag P a1 a2 y.mret.sqtype
+post_refine P a1 a2 msr_refl base imm z = z
+post_refine P a1 a2 {x = x} {y = y} (msr_override {qc} bd s ws ok) base imm z =
+  post_bound P a1 a2 qc y.mret.sqtype (λ e. imm x.mreceiver.sctype base (rw e at bd))
+    (post_sub P a1 a2 z (qualified_type_subtype_q_subtype ok.1.1.0))
+post_refine P a1 a2 (msr_trans l r) base imm z =
+  let mid = base_trans base (method_signature_refinement_receiver_base l (base_subtype_domain base).1) in
+  post_refine P a1 a2 r mid imm (post_refine P a1 a2 l base imm z)
+
+post_view : (P : Palette) (x y : P.Label) (p z : q) → tag P p x → post_tag P x y z →
+  tag P (vpa_mutability_qq_readonly_state p z) y
+unfolding vpa_mutability_qq_readonly_state
+post_view P x y Mut Mut r v = rw v r
+post_view P x y Mut Imm r v = v
+post_view P x y Mut RDM r v = rw v r
+post_view P x y Mut RO r v = tt
+post_view P x y Mut Lost r v = tt
+post_view P x y Mut Bot r v = v
+post_view P x y Imm Mut r v = tt
+post_view P x y Imm Imm r v = v
+post_view P x y Imm RDM r v = rw v r
+post_view P x y Imm RO r v = tt
+post_view P x y Imm Lost r v = tt
+post_view P x y Imm Bot r v = v
+post_view P x y RDM Mut r v = tt
+post_view P x y RDM Imm r v = v
+post_view P x y RDM RDM r v = rw v r
+post_view P x y RDM RO r v = tt
+post_view P x y RDM Lost r v = tt
+post_view P x y RDM Bot r v = v
+post_view P x y RO Mut r v = tt
+post_view P x y RO Imm r v = v
+post_view P x y RO RDM r v = tt
+post_view P x y RO RO r v = tt
+post_view P x y RO Lost r v = tt
+post_view P x y RO Bot r v = v
+post_view P x y Lost Mut r v = tt
+post_view P x y Lost Imm r v = v
+post_view P x y Lost RDM r v = tt
+post_view P x y Lost RO r v = tt
+post_view P x y Lost Lost r v = tt
+post_view P x y Lost Bot r v = v
+post_view P x y Bot Mut r v = tt
+post_view P x y Bot Imm r v = v
+post_view P x y Bot RDM r v = absurd r
+post_view P x y Bot RO r v = tt
+post_view P x y Bot Lost r v = tt
+post_view P x y Bot Bot r v = v
+
+imm_bound : (k : q_r) → vpa_mutability_runtime_bound_agree k Imm_c ≡ true → k ≡ Imm_r
+imm_bound Mut_r p = absurd cc
+imm_bound Imm_r p = refl
+
+pub lower_env : (P : Palette) (L : paint P) {CT : class_table} {Γ : s_env} {r : r_env} {h : heap}
+  {x m y i c : Loc} {d stat : method_def} {t u : qualified_type} (v : value) (N : paint (enter P (L i))) →
+  wf_r_config CT Γ r h → heap_ok P CT h L → env_ok P Γ r L →
+  static_getType Γ x ≡ some u → static_getType Γ y ≡ some t → FindMethodWithName CT t.sctype m stat →
+  qualified_type_subtype CT (vpa_mutability_tt_readonly_state t stat.msignature.mret) u →
+  runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c → FindMethodWithName CT c m d →
+  keeps (enter P (L i)) h (λ j. some (L j)) N → marked (enter P (L i)) N v d.msignature.mret →
+  env_ok P Γ (put r x v) (λ j. lower (L i) (N j))
+unfolding vpa_mutability_tt_readonly_state
+lower_env P L {CT} {Γ} {r} {h} {x} {m} {y} {i} {c} {d} {stat} {t} {u} v N w hp env gx gy find sub val base dyn ext res =
+  let o = base_object h i c base in
+  let dom = runtime_getObj_dom i o.0 h o.1 in
+  let a1 = w.1 i dom in
+  let a2 = rw o.1 at a1 in
+  let info : wf_rtypeuse CT o.0.rt_type.rqtype c = subst (wf_rtypeuse CT o.0.rt_type.rqtype) o.2 a2.0 in
+  let ref = runtime_call_signature_refines w gy val base dyn find in
+  let decl = method_lookup_in_wellformed_inherited w.0 (base_subtype_domain (runtime_value_base_subtype w gy val base)).0 dyn in
+  let bc : base_subtype CT c d.msignature.mreceiver.sctype = rw (wf_method_receiver_class CT decl.0 d decl.5) decl.2 in
+  let M : paint P = λ j. lower (L i) (N j) in
+  let old = env_lift P L M w env (λ j dj. rw (ext j dj) refl) in
+  env_update P M v w old gx (λ j eq.
+    let p = project P (L i) (N j) d.msignature.mret.sqtype (res j eq) in
+    let q1 = post_refine P (L i) (M j) ref bc (λ l path bd. hp.0 i o.0 o.1 (imm_bound o.0.rt_type.rqtype
+      (runtime_qualifier_agrees_with_super_bound {k = o.0.rt_type.rqtype} w.0 path info bd))) p in
+    tag_sub P (M j) (post_view P (L i) (M j) t.sqtype stat.msignature.mret.sqtype (env y t i gy val) q1)
+      (qualified_type_subtype_q_subtype sub))

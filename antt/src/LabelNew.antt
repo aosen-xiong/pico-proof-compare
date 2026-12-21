@@ -1,0 +1,176 @@
+from Prim.Native.Nat use ◌<◌
+from native.List use length
+from native.Decide use ℕ_discrete
+from std.List use List, [], ◌∷◌, ◌++◌, map
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl
+from pico.Allocation use constructor_lookup_wf, ctor_fields, init_rel
+from pico.Bigstep use wf_field_value, wf_heap, wf_r_config, OK, eval_stmt, SBS_New, get_this_var_mapping_runtime_getVal
+from pico.Calls use compose_values
+from pico.Helpers use runtime_getObj, runtime_getObj_dom, gget_last, gget_last2, Forall2, Forall2_nil, Forall2_cons, Forall2_nth_error
+from pico.Immutable use field_typed
+from pico.LabelSteps use marked, marked_args
+from pico.LabelWrite use outcome
+from pico.Labels use Palette, paint, tag, edge, color, heap_ok, env_ok, ctx_ok, keeps, tag_sub, tag_color, env_lift, env_update
+from pico.Locals use snoc_length
+from pico.Strict use object_at
+from pico.Subtyping use q_subtype, q_refl, q_rd, q_bot, gget, qualified_type_subtype, qualified_type_subtype_q_subtype
+from pico.Syntax use q, Mut, Imm, RDM, RO, Lost, Bot, q_f, Mut_f, Imm_f, RDM_f, RO_f, q_c, Mut_c, Imm_c, RDM_c, s_env, SNew, field_def, method_scope, class_table, q_r, Mut_r, Imm_r, Loc, value, Iot, r_env, Obj, heap
+from pico.Typing use CollectFields, FieldLookup, FL_Found, qf2q, qc2q, vpa_mutability_constructor_param, stmt_typing, S_New, collect_fields_deterministic_rel, constructor_sig_lookup_dom
+from pico.ViewpointAdaptation use vpa_mutability_qq_abstract_state, vpa_mutability_bound, vpa_mutability_constructor_fld, vpa_mutability_object_creation
+
+abbrev adapt_q : q_c → q → q
+adapt_q b = vpa_mutability_qq_abstract_state (qc2q b)
+
+rdm_id : (p : q) → adapt_q RDM_c p ≡ p
+unfolding vpa_mutability_qq_abstract_state
+rdm_id Mut = refl
+rdm_id Imm = refl
+rdm_id RDM = refl
+rdm_id RO = refl
+rdm_id Lost = refl
+rdm_id Bot = refl
+
+adapt_sub : (P : Palette) (x : P.Label) (b : q_c) {p u : q} →
+  tag P (adapt_q b p) x → q_subtype p u → tag P (adapt_q b u) x
+unfolding vpa_mutability_qq_abstract_state
+adapt_sub P x b arg (q_refl n) = arg
+adapt_sub P x Mut_c arg q_rd = tt
+adapt_sub P x Mut_c arg q_bot = absurd arg
+adapt_sub P x Imm_c arg q_rd = tt
+adapt_sub P x Imm_c arg q_bot = absurd arg
+adapt_sub P x RDM_c arg q_rd = tt
+adapt_sub P x RDM_c arg q_bot = absurd arg
+
+init_tag : (P : Palette) (x : P.Label) (b d : q_c) (p : q) (f : q_f) →
+  vpa_mutability_bound (qc2q b) d ≡ qc2q b → tag P (adapt_q b p) x →
+  q_subtype (adapt_q d p) (vpa_mutability_constructor_fld d f) → tag P (vpa_mutability_constructor_fld b f) x
+unfolding vpa_mutability_bound
+init_tag P x Mut_c Mut_c p f eq arg sub = tag_sub P x arg sub
+init_tag P x Mut_c Imm_c p f eq arg sub = absurd cc
+init_tag P x Imm_c Mut_c p f eq arg sub = absurd cc
+init_tag P x Imm_c Imm_c p f eq arg sub = tag_sub P x arg sub
+init_tag P x RDM_c Mut_c p f eq arg sub = absurd cc
+init_tag P x RDM_c Imm_c p f eq arg sub = absurd cc
+init_tag P x b RDM_c p f eq arg sub =
+  let s = rw (rdm_id p, ctor_fields RDM_c f, rdm_id (qf2q f)) at sub in
+  rw (ctor_fields b f) (adapt_sub P x b arg s)
+
+init_edge : (P : Palette) (x : P.Label) (b : q_c) (f : q_f) →
+  tag P (vpa_mutability_constructor_fld b f) x → edge P (color P b) x f
+unfolding vpa_mutability_constructor_fld
+init_edge P x Mut_c Mut_f p = rw p (P.selfLink P.top)
+init_edge P x Mut_c Imm_f p = p
+init_edge P x Mut_c RDM_f p = p
+init_edge P x Mut_c RO_f p = tt
+init_edge P x Imm_c Mut_f p = P.fromLow x
+init_edge P x Imm_c Imm_f p = p
+init_edge P x Imm_c RDM_f p = p
+init_edge P x Imm_c RO_f p = tt
+init_edge P x RDM_c Mut_f p = rw p P.fromRoot
+init_edge P x RDM_c Imm_f p = p
+init_edge P x RDM_c RDM_f p = p
+init_edge P x RDM_c RO_f p = tt
+
+args_tag : (P : Palette) (L : paint P) (CT : class_table) (b : q_c) (ps : s_env) {vs : List value} {ts : s_env} →
+  Forall2 (marked P L) vs ts → Forall2 (qualified_type_subtype CT) ts (map (vpa_mutability_constructor_param b) ps) →
+  Forall2 (λ v p. marked P L v (vpa_mutability_constructor_param b p)) vs ps
+args_tag P L CT b [] Forall2_nil Forall2_nil = Forall2_nil
+args_tag P L CT b [] (Forall2_cons u us) bad = elim bad [ ]
+args_tag P L CT b (p ∷ ps) Forall2_nil bad = elim bad [ ]
+args_tag P L CT b (p ∷ ps) (Forall2_cons val vals) (Forall2_cons sub subs) =
+  Forall2_cons (λ i e. tag_sub P (L i) (val i e) (qualified_type_subtype_q_subtype sub)) (args_tag P L CT b ps vals subs)
+
+abbrev edges : (P : Palette) → paint P → P.Label → value → field_def → Type 0
+edges P L x v fd = (j : Loc) → v ≡ Iot j → edge P x (L j) fd.ftype.mutability
+
+initial_edges : (P : Palette) (L : paint P) (CT : class_table) (b d : q_c) (ps : s_env) {vs : List value} {fs : List field_def} →
+  vpa_mutability_bound (qc2q b) d ≡ qc2q b → Forall2 (λ v p. marked P L v (vpa_mutability_constructor_param b p)) vs ps →
+  Forall2 (init_rel CT d) ps fs → Forall2 (edges P L (color P b)) vs fs
+initial_edges P L CT b d ps eq vals sub =
+  compose_values (λ v p. marked P L v (vpa_mutability_constructor_param b p)) (init_rel CT d) (edges P L (color P b))
+    (λ v p fd arg rel j e. init_edge P (L j) b fd.ftype.mutability
+      (init_tag P (L j) b d p.sqtype fd.ftype.mutability eq (arg j e) (qualified_type_subtype_q_subtype rel))) vals sub
+old_dom : {CT : class_table} {h : heap} {i f j : Loc} {o : Obj} {fd : field_def} →
+  wf_heap CT h → runtime_getObj h i ≡ some o → FieldLookup CT o.rt_type.rctype f fd → gget o.fields_map f ≡ some (Iot j) → j < length h
+old_dom {CT} {h} {j = j} {o = o} {fd = fd} wh obj lookup slot =
+  let z = field_typed wh obj slot lookup in
+  step (runtime_getObj h j) refl z
+  where
+    step : (u : Option Obj) → runtime_getObj h j ≡ u → wf_field_value CT h o.rt_type.rqtype (Iot j) fd → j < length h
+    step none eq bad = absurd (rw eq at bad)
+    step (some a1) eq p = runtime_getObj_dom j a1 h eq
+
+edge_at : (P : Palette) (L : paint P) (x : P.Label) {CT : class_table} {c f j : Loc} {vs : List value} {fs : List field_def} {fd : field_def} →
+  CollectFields CT c fs → Forall2 (edges P L x) vs fs → FieldLookup CT c f fd → gget vs f ≡ some (Iot j) → edge P x (L j) fd.ftype.mutability
+edge_at P L x {f = f} {j = j} {fd = fd} cf vals (FL_Found cf1 get) slot =
+  Forall2_nth_error (edges P L x) f (Iot j) fd vals slot (rw (collect_fields_deterministic_rel cf cf1) get) j refl
+
+append_ok : (P : Palette) (L M : paint P) (x : P.Label) {CT : class_table} {h : heap} (o : Obj) {fs : List field_def} →
+  wf_heap CT h → heap_ok P CT h L → keeps P h L M → M (length h) ≡ x → (o.rt_type.rqtype ≡ Imm_r → x ≡ P.low) →
+  CollectFields CT o.rt_type.rctype fs → Forall2 (edges P M x) o.fields_map fs → heap_ok P CT (h ++ (o ∷ [])) M
+append_ok P L M x {CT} {h} o wh hp ext new imm cf vals =
+  (λ i u get eq.
+    let dom = runtime_getObj_dom i u (h ++ (o ∷ [])) get in
+    let d = rw (snoc_length h o) at dom in
+    elim (ℕ_discrete i (length h)) [
+      yes e ↦ let same : u ≡ o = cc (e, get, gget_last h o) in rw (e, new) (imm (rw same at eq))
+      | no n ↦ rw (ext i omega) (hp.0 i u (rw (gget_last2 h o i omega) at get) eq) ],
+   λ i u f fd j get lookup slot.
+    let dom = runtime_getObj_dom i u (h ++ (o ∷ [])) get in
+    let d = rw (snoc_length h o) at dom in
+    elim (ℕ_discrete i (length h)) [
+      yes e ↦ let same : u ≡ o = cc (e, get, gget_last h o) in
+        rw (e, new) (edge_at P M x cf vals (rw same at lookup) (rw same at slot))
+      | no n ↦ let old = rw (gget_last2 h o i omega) at get in
+        rw (ext i omega, ext j (old_dom wh old lookup slot)) (hp.1 i u f fd j old lookup slot) ])
+
+new_imm : (P : Palette) (k : q_r) (b : q_c) → (k ≡ Imm_r → P.root ≡ P.low) →
+  vpa_mutability_object_creation k b ≡ Imm_r → color P b ≡ P.low
+unfolding vpa_mutability_object_creation
+new_imm P Mut_r Mut_c ctx e = absurd cc
+new_imm P Imm_r Mut_c ctx e = absurd cc
+new_imm P Mut_r Imm_c ctx e = refl
+new_imm P Imm_r Imm_c ctx e = refl
+new_imm P Mut_r RDM_c ctx e = absurd cc
+new_imm P Imm_r RDM_c ctx e = ctx refl
+abbrev fresh : (P : Palette) → paint P → Loc → P.Label → paint P
+fresh P L n x i = elim (ℕ_discrete i n) [ yes e ↦ x | no ne ↦ L i ]
+
+fresh_eq : (P : Palette) (L : paint P) (n : Loc) (x : P.Label) → fresh P L n x n ≡ x
+fresh_eq P L n x = step (ℕ_discrete n n)
+  where
+    step : (d : Dec (n ≡ n)) → (elim d [ yes e ↦ x | no ne ↦ L n ]) ≡ x
+    step (yes e) = refl
+    step (no ne) = absurd (ne refl)
+
+fresh_old : (P : Palette) (L : paint P) (n : Loc) (x : P.Label) (i : Loc) → i < n → fresh P L n x i ≡ L i
+fresh_old P L n x i dom = step (ℕ_discrete i n)
+  where
+    step : (d : Dec (i ≡ n)) → (elim d [ yes e ↦ x | no ne ↦ L i ]) ≡ L i
+    step (yes e) = absurd omega
+    step (no ne) = refl
+
+pub new_labels : (P : Palette) (L : paint P) {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {x c : Loc} {b : q_c} {ys : List Loc} {r' : r_env} {h' : heap} →
+  wf_r_config CT Γ r h → heap_ok P CT h L → env_ok P Γ r L → ctx_ok P r h →
+  stmt_typing CT Γ mt (SNew x b c ys) Δ → eval_stmt CT r h (SNew x b c ys) OK r' h' → outcome P L CT mt h Δ r' h'
+new_labels P L {CT} {Γ} {r = r} {h = h} {x = x} {c = c} {b = b} {ys = ys} w hp env ctx
+  (S_New {ats} {cs} g get st th sig ne eq sub result) (SBS_New {i} {ctx = k} {vs} this rt mu) =
+  let z = w.2.1 in
+  let same : z.0 ≡ i = cc (this, get_this_var_mapping_runtime_getVal r z.0 z.1) in
+  let ctor = constructor_lookup_wf w.0 (constructor_sig_lookup_dom CT c cs sig) sig in
+  let a1 = ctor.1.1 in
+  let o = object_at (vpa_mutability_object_creation k b) c vs in
+  let M = fresh P L (length h) (color P b) in
+  let ext = fresh_old P L (length h) (color P b) in
+  let put1 = fresh_eq P L (length h) (color P b) in
+  let old = env_lift P L M w env ext in
+  let vals = marked_args P M Γ r ys vs ats old st rt in
+  let args = args_tag P M CT b cs.cparams vals sub in
+  let edges1 = initial_edges P M CT b cs.cqualifier cs.cparams eq args a1.1.1.1 in
+  let imm = new_imm P k b (λ e. ctx i (rw (← same) z.1) (rw (← e) mu)) in
+  (M, ext, append_ok P L M (color P b) o w.1 hp ext put1 imm a1.1.0 edges1,
+    env_update P M (Iot (length h)) w old get (λ j e.
+      let ej : j ≡ length h = cc in rw (ej, put1) (tag_sub P (color P b) (tag_color P b) (qualified_type_subtype_q_subtype result))),
+    λ j d f u us n obj prot. (us, rw (gget_last2 h o j (runtime_getObj_dom j (object_at u d us) h obj)) obj, refl))

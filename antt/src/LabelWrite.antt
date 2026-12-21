@@ -1,0 +1,105 @@
+from Prim.Native.Nat use ◌<◌
+from native.List use length
+from native.Decide use ℕ_discrete
+from std.List use List
+from std.Option use some
+from std.Path use ◌≡◌, refl
+from std.Logic use ◌≢◌, inl, inr
+from pico.Bigstep use update_field, wf_r_config, OK, runtime_vpa_assignability, eval_stmt, SBS_FldWrite
+from pico.Helpers use runtime_getObj, runtime_getVal, static_getType, update, update_same, update_diff, gget_dom, runtime_getObj_dom
+from pico.LabelSteps use disjoint
+from pico.Labels use Palette, paint, edge, heap_ok, env_ok, keeps, tag_sub, tag_access, tag_write
+from pico.Strict use object_at, strict_mut, protected_field_condition, unchanged, unchanged_write
+from pico.Subtyping use qualified_type_subtype, qualified_type_subtype_q_subtype
+from pico.Syntax use q, Mut, Imm, RDM, RO, Lost, Bot, a, Assignable, RDA, qualified_type, Build_qualified_type, s_env, SFldWrite, field_def, method_scope, ReadonlyState, TransitiveState, readonly_state_method_scope, strict_assignability_method_scope, class_table, q_r, Loc, value, Iot, r_env, Obj, set_fields_map, heap
+from pico.Targets use runtime_value_base_subtype
+from pico.Typing use FieldLookup, sf_assignability_rel, stmt_typing, ST_FldWrite_abstract_state, ST_FldWrite_concrete_state, ST_FldWrite_readonly_state, ST_FldWrite_transitive_state, field_lookup_deterministic_rel, sf_assignability_deterministic_rel, field_inheritance_subtyping, sf_assignability_subtyping
+from pico.ViewpointAdaptation use vpa_mutability_stype_fld_readonly_state, vpa_assignability, concrete_assignable_implies_assignable
+
+abbrev pub guards : (P : Palette) → paint P → class_table → method_scope → heap → heap → Type 0
+guards P L CT mt h h' = (i c f : Loc) (k : q_r) (vs : List value) → L i ≢ P.top →
+  runtime_getObj h i ≡ some (object_at k c vs) → protected_field_condition CT c f mt → unchanged h' i k c vs f
+
+abbrev pub outcome : (P : Palette) → paint P → class_table → method_scope → heap → s_env → r_env → heap → Type 0
+outcome P L CT mt h Δ r' h' = (M : paint P) × keeps P h L M × heap_ok P CT h' M × env_ok P Δ r' M × guards P L CT mt h h'
+
+pub same_slots : (P : Palette) (L : paint P) {CT : class_table} {mt : method_scope} {h : heap} → guards P L CT mt h h
+same_slots P L i c f k vs n obj p = (vs, obj, refl)
+
+rda_mut : (p : q) → vpa_assignability p RDA ≡ Assignable → p ≡ Mut
+unfolding vpa_assignability
+rda_mut Mut e = refl
+rda_mut Imm e = absurd cc
+rda_mut RDM e = absurd cc
+rda_mut RO e = absurd cc
+rda_mut Lost e = absurd cc
+rda_mut Bot e = absurd cc
+
+write_heap : (P : Palette) (L : paint P) {CT : class_table} {h : heap} {i f : Loc} {o : Obj} {fd : field_def} {v : value} →
+  heap_ok P CT h L → runtime_getObj h i ≡ some o → FieldLookup CT o.rt_type.rctype f fd →
+  f < length o.fields_map → ((j : Loc) → v ≡ Iot j → edge P (L i) (L j) fd.ftype.mutability) →
+  heap_ok P CT (update_field h i f v) L
+write_heap P L {CT} {h} {i} {f} {o} {fd} {v} hp obj look dom good =
+  let new = set_fields_map o (update f v o.fields_map) in
+  let hit : runtime_getObj (update_field h i f v) i ≡ some new =
+    rw obj (update_same i new h (runtime_getObj_dom i o h obj)) in
+  (λ j u get imm. elim (ℕ_discrete i j) [
+    yes eq ↦ let e : u ≡ new = cc in rw (← eq) (hp.0 i o obj (rw e at imm))
+    | no ne ↦ hp.0 j u (rw (obj, update_diff i j new h ne) at get) imm ],
+   λ j u g gd l get sl fld. elim (ℕ_discrete i j) [
+    yes eq ↦
+      let e : u ≡ new = cc in
+      let slot = rw e at sl in
+      let val = rw e at fld in
+      rw (← eq) (elim (ℕ_discrete f g) [
+        yes fg ↦
+          let lk = rw (← fg) at slot in
+          let same = field_lookup_deterministic_rel lk look in
+          rw same (good l (cc (fg, val, update_same f v o.fields_map dom)))
+        | no ne ↦ hp.1 i o g gd l obj slot (rw (update_diff f g v o.fields_map ne) at val) ])
+    | no ne ↦ hp.1 j u g gd l (rw (obj, update_diff i j new h ne) at get) sl fld ])
+write_case : (P : Palette) (L : paint P) {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {mt : method_scope}
+  {x f y i : Loc} {o : Obj} {fd : field_def} {v : value} {t u : qualified_type} {aa bb : a} →
+  wf_r_config CT Γ r h → heap_ok P CT h L → env_ok P Γ r L →
+  static_getType Γ x ≡ some t → static_getType Γ y ≡ some u → FieldLookup CT t.sctype f fd →
+  sf_assignability_rel CT t.sctype f aa →
+  qualified_type_subtype CT u (Build_qualified_type (vpa_mutability_stype_fld_readonly_state t.sqtype fd.ftype.mutability) fd.ftype.f_base_type) →
+  vpa_assignability t.sqtype aa ≡ Assignable → (strict_assignability_method_scope mt → t.sqtype ≡ Mut) →
+  runtime_getVal r x ≡ some (Iot i) → runtime_getObj h i ≡ some o → f < length o.fields_map →
+  sf_assignability_rel CT o.rt_type.rctype f bb → runtime_getVal r y ≡ some v → runtime_vpa_assignability o.rt_type.rqtype bb ≡ Assignable →
+  outcome P L CT mt h Γ r (update_field h i f v)
+write_case P L {CT} {Γ} {r} {h} {mt} {x} {f} {y} {i} {o} {fd} {v} {t} {u} {aa} {bb} w hp env gx gy look stat sub allow strict rx obj dom dyn vy can =
+  let base = runtime_value_base_subtype {c = o.rt_type.rctype} w gx rx (rw obj refl) in
+  let rc = env x t i gx rx in
+  let qs = qualified_type_subtype_q_subtype sub in
+  let wh = write_heap P L {v = v} hp obj (field_inheritance_subtyping base look) dom
+    (λ j e. let arg = env y u j gy (rw (← e) vy) in
+      tag_write P (L i) (L j) t.sqtype fd.ftype.mutability rc (tag_sub P (L j) arg qs) (tag_access P (L j) arg qs)) in
+  (L, λ j d. refl, wh, env, λ j c g k vs n get prot.
+    unchanged_write {h = h} {i = j} {j = i} {f = g} {g = f} v get obj (λ e fg.
+      let eo : o ≡ object_at k c vs = cc in
+      let a1 = rw (eo, fg) at dyn in
+      let bad : t.sqtype ≢ Mut = λ m. n (rw (← e) (rw m at rc)) in
+      elim prot [
+        inl fin ↦ let ef = sf_assignability_deterministic_rel a1 fin in absurd (cc (ef, can))
+        | inr rest ↦ elim rest [
+          inl rda ↦
+            let e1 = sf_assignability_deterministic_rel a1 rda in
+            let e2 = sf_assignability_deterministic_rel (sf_assignability_subtyping base stat) dyn in
+            let e3 : aa ≡ RDA = cc in bad (rda_mut t.sqtype (rw (← e3) allow))
+          | inr sc ↦ bad (strict sc) ] ]))
+
+pub write_labels : (P : Palette) (L : paint P) {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {x f y : Loc} {r' : r_env} {h' : heap} →
+  wf_r_config CT Γ r h → heap_ok P CT h L → env_ok P Γ r L → readonly_state_method_scope mt →
+  stmt_typing CT Γ mt (SFldWrite x f y) Δ → eval_stmt CT r h (SFldWrite x f y) OK r' h' → outcome P L CT mt h Δ r' h'
+write_labels P L w hp env safe (ST_FldWrite_abstract_state {Tx} {aa} g gx gy th fd sa sub ok) ev = absurd (disjoint safe (inl refl))
+write_labels P L w hp env safe (ST_FldWrite_concrete_state {Tx} {aa} g gx gy th fd sa sub ok) ev = absurd (disjoint safe (inr refl))
+write_labels P L w hp env safe (ST_FldWrite_readonly_state {Tx} {aa} g gx gy th fd sa sub ok) (SBS_FldWrite {f} {o} {v} rx obj get dyn vy can) =
+  write_case P L {mt = ReadonlyState} w hp env gx gy fd sa sub
+    ok (λ sc. elim sc [ inl e ↦ absurd cc | inr e ↦ absurd cc ])
+    rx obj (gget_dom o.fields_map f v get) dyn vy can
+write_labels P L w hp env safe (ST_FldWrite_transitive_state {Tx} {aa} g gx gy th fd sa sub ok) (SBS_FldWrite {f} {o} {v} rx obj get dyn vy can) =
+  write_case P L {mt = TransitiveState} w hp env gx gy fd sa sub
+    (concrete_assignable_implies_assignable Tx.sqtype aa ok) (λ sc. strict_mut Tx.sqtype aa ok)
+    rx obj (gget_dom o.fields_map f v get) dyn vy can

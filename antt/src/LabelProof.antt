@@ -1,0 +1,75 @@
+from std.List use List
+from std.Option use some
+from std.Path use ◌≡◌, refl, ap
+from std.Logic use inl, inr
+from pico.Bigstep use r_basetype, wf_r_config, OK, frame, put, eval_stmt, SBS_Skip, SBS_Local, SBS_Assign, SBS_FldWrite, SBS_New, SBS_Call, SBS_Seq
+from pico.Calls use typed_call_target
+from pico.Extension use eval_ext, ext_dom
+from pico.Helpers use runtime_getVal, runtime_getObj_dom
+from pico.LabelEnter use enter_env
+from pico.LabelNew use new_labels
+from pico.LabelReturn use lower_env
+from pico.LabelSteps use marked, disjoint, expr_tag, local_env, ctx_after
+from pico.LabelWrite use outcome, same_slots, write_labels
+from pico.Labels use Palette, lower, apart, enter, paint, heap_ok, env_ok, ctx_ok, keeps, tag_sub, lift_heap, lower_heap, env_update
+from pico.Preservation use preservation_pico
+from pico.Strict use object_at, dynamic_scope, protected_sub, unchanged_seq
+from pico.Subtyping use readonly_state_submethod, qualified_type_subtype_q_subtype
+from pico.Syntax use s_env, stmt, SCall, method_scope, readonly_state_method_scope, method_def, class_table, Loc, value, Iot, r_env, heap
+from pico.Targets use base_object
+from pico.Typing use FindMethodWithName, stmt_typing, ST_Skip, ST_Local, ST_VarAss, ST_Call, ST_Call_readonly_state, ST_Seq
+
+call_env : (P : Palette) (L : paint P) {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {x m y i c : Loc} {zs : List Loc} {d : method_def} (v : value) (N : paint (enter P (L i))) →
+  wf_r_config CT Γ r h → heap_ok P CT h L → env_ok P Γ r L → readonly_state_method_scope mt →
+  stmt_typing CT Γ mt (SCall x m y zs) Δ → runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c →
+  FindMethodWithName CT c m d → keeps (enter P (L i)) h (λ j. some (L j)) N → marked (enter P (L i)) N v d.msignature.mret →
+  env_ok P Δ (put r x v) (λ j. lower (L i) (N j))
+call_env P L v N w hp env safe (ST_Call g gx gy st th find ne sub rc args scope) val base dyn ext res =
+  absurd (disjoint safe (elim scope [ inl e ↦ inl e | inr p ↦ inr p.0 ]))
+call_env P L v N w hp env safe (ST_Call_readonly_state g gx gy st th find ne na nc sub rc args a1 a2 scope) val base dyn ext res =
+  lower_env P L v N w hp env gx gy find sub val base dyn ext res
+
+call_ctx : (P : Palette) (L : paint P) {CT : class_table} {h : heap} {i c : Loc} (vs : List value) →
+  heap_ok P CT h L → r_basetype h i ≡ some c → ctx_ok (enter P (L i)) (frame i vs) h
+call_ctx P L {h = h} {i = i} {c = c} vs hp base j get mu =
+  let o = base_object h i c base in
+  let e : j ≡ i = cc in
+  let m = rw (e, o.1) at mu in
+  ap some (hp.0 i o.0 o.1 cc)
+
+pub preserve_labels : {CT : class_table} {r : r_env} {h : heap} {s : stmt} {r' : r_env} {h' : heap} →
+  eval_stmt CT r h s OK r' h' → (P : Palette) (L : paint P) {Γ Δ : s_env} {mt : method_scope} →
+  wf_r_config CT Γ r h → heap_ok P CT h L → env_ok P Γ r L → ctx_ok P r h → readonly_state_method_scope mt →
+  stmt_typing CT Γ mt s Δ → outcome P L CT mt h Δ r' h'
+preserve_labels SBS_Skip P L w hp env ctx safe (ST_Skip g) = (L, λ j d. refl, hp, env, same_slots P L)
+preserve_labels (SBS_Local {T} n) P L w hp env ctx safe (ST_Local g wt miss eq get) =
+  (L, λ j d. refl, hp, rw eq (local_env P L T w env), same_slots P L)
+preserve_labels (SBS_Assign {w = v} old ev) P L w hp env ctx safe (ST_VarAss g ty th ne gx sub) =
+  (L, λ j d. refl, hp, env_update P L v w env gx (λ j e.
+    tag_sub P (L j) (expr_tag P L w hp env safe ty ev j e) (qualified_type_subtype_q_subtype sub)), same_slots P L)
+preserve_labels (SBS_FldWrite rx obj get ass vy can) P L w hp env ctx safe ty =
+  write_labels P L w hp env safe ty (SBS_FldWrite rx obj get ass vy can)
+preserve_labels (SBS_New this args mu) P L w hp env ctx safe ty =
+  new_labels P L w hp env ctx ty (SBS_New this args mu)
+preserve_labels {h = h} (SBS_Seq {h' = hm} ev rest) P L w hp env ctx safe (ST_Seq g t u) =
+  let a1 = preserve_labels ev P L w hp env ctx safe t in
+  let b = preserve_labels rest P a1.0 (preservation_pico w t ev) a1.2 a1.3 (ctx_after P w ctx t ev) safe u in
+  (b.0, λ j d. rw (b.1 j (ext_dom (eval_ext ev) j d)) (a1.1 j d), b.2, b.3,
+    λ i c f k vs n obj prot. unchanged_seq {h = hm} {i = i} {c = c} {f = f} {k = k}
+      (a1.4 i c f k vs n obj prot) (λ mid get. b.4 i c f k mid
+        (λ eq. n (rw (← a1.1 i (runtime_getObj_dom i (object_at k c vs) h obj)) eq)) get prot))
+preserve_labels (SBS_Call {i} {vs} {md} {v} val base dyn args body ret) P L w hp env ctx safe ty =
+  let z = typed_call_target w ty val base dyn args in
+  let wf = z.6.1 in
+  let sc = dynamic_scope w ty val base dyn in
+  let a1 = preserve_labels body (enter P (L i)) (λ j. some (L j)) z.8 (lift_heap P (L i) L hp)
+    (enter_env P L w hp env safe ty val base dyn args) (call_ctx P L vs hp base)
+    (readonly_state_submethod safe sc) wf.1.1.0 in
+  let res : marked (enter P (L i)) a1.0 v md.msignature.mret =
+    λ j e. tag_sub (enter P (L i)) (a1.0 j)
+      (a1.3 md.mbody.mreturn wf.1.0 j wf.1.1.1.1.0 (rw (← e) ret))
+      (qualified_type_subtype_q_subtype wf.1.1.1.1.1.0) in
+  (λ j. lower (L i) (a1.0 j), λ j d. rw (a1.1 j d) refl, lower_heap P (L i) a1.0 a1.2,
+    call_env P L v a1.0 w hp env safe ty val base dyn a1.1 res,
+    λ j c f k us n obj prot. a1.4 j c f k us apart obj (protected_sub prot sc))

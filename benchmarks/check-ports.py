@@ -16,9 +16,8 @@ os.environ['XDG_DATA_HOME'] = str(root / '.tools/data')
 os.environ['PATH'] = str(root / '.tools/bin') + os.pathsep + os.environ['PATH']
 mapping = list(csv.DictReader(open('spec/theorem-mapping.csv')))
 output = Path('benchmarks/results.csv')
-modules = ("Override", "Frames", "Calls", "Locals", "Extension", "Writes",
-           "Allocation", "Returns", "Preservation", "Strict", "Immutable")
-rows = [r for r in csv.reader(output.open()) if r[0] != 'Agda' and (r[0] != 'AnTT' or r[3] not in modules)]
+modules = sorted(p.stem for p in Path('antt/src').glob('*.antt'))
+rows = [r for r in csv.reader(output.open()) if r[0] not in ('Agda', 'AnTT')]
 subprocess.run(['make','antt-native'],check=True)
 subprocess.run(['python3','benchmarks/compare-agda.py'],check=True)
 agda = shutil.which('agda')
@@ -50,7 +49,7 @@ def measure(path, cmd, system, version, trust, lemmas):
             if '=' not in lhs and lhs.split()[0] not in lemmas:
                 defs += len(lhs.split())
     if system == 'AnTT':
-        defs = len(re.findall(r'^abbrev (?:pub )?\w+ :', src, re.M))
+        defs = len(re.findall(r'^(?:(?:abbrev|unfoldable) (?:pub )?|(?:pub )?(?:data|record) )\w+', src, re.M))
     before = time.monotonic()
     pid = os.posix_spawn(cmd[0],cmd,os.environ)
     _,status,usage = os.wait4(pid,0)
@@ -70,7 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
         measure(path,[agda,'--safe','-i',tmp,str(target)],'Agda',version,'safe / builtins',names+extra)
 for module in modules:
     path = Path('antt/src', module + '.antt')
-    names = re.findall(r'^(?:pub )?(\w+) :',path.read_text(),re.M)
+    names = re.findall(r"^(?:pub )?([\w']+) +:",path.read_text(),re.M)
     measure(path,[antt,'check','--no-cache',str(path)],'AnTT','3237c14', 'macOS / new kernel / native nat',names)
 with output.open('w') as f:
     csv.writer(f,lineterminator='\n').writerows(rows)

@@ -840,7 +840,7 @@ expr_eval_preservation p q1 w (ET_Field_abstract_state {T = U} a1 s d m) (EBS_Fi
 expr_eval_preservation p q1 w (ET_Field_readonly_state {T = U} a1 s d m) (EBS_Field k o f) =
   read_field vpa_mutability_stype_fld_readonly_state read_readonly {T = U} w.1 (corr p q1 w s k) d o f
 
-uncons_map : {A : Type 0} (x : Option A) (xs : Option (List A)) (ys : List A) → mapM_cons x xs ≡ some ys →
+pub uncons_map : {A : Type 0} (x : Option A) (xs : Option (List A)) (ys : List A) → mapM_cons x xs ≡ some ys →
   (v : A) × (vs : List A) × (x ≡ some v) × (xs ≡ some vs) × (ys ≡ v ∷ vs)
 uncons_map none xs ys p = absurd cc
 uncons_map (some v) none ys p = absurd cc
