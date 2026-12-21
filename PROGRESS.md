@@ -77,8 +77,11 @@ these two auxiliary invariants.
 
 ## Other systems
 
-Agda 2.9.0 checks the 46 Phase 1 results in safe mode and all 212 adaptation
-equations. Run `make agda` and `python3 benchmarks/compare-agda.py`.
+Agda 2.9.0 checks all 46 foundations and all 49 static semantics results
+in safe mode, plus three constructor instantiations and seven static
+well-formedness examples. This gives 105 mappings. Run `make agda` and
+`python3 benchmarks/check-ports.py --agda-only` for a clean measurement
+including the 212 adaptation equations.
 
 AnTT at 3237c14 checks 677 declarations in 34 modules on macOS arm64
 with zero holes. The native checker verifies statement preservation, exclusion

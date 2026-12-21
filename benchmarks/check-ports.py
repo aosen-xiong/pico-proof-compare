@@ -1,4 +1,5 @@
 """Measure Agda and active AnTT modules on macOS."""
+import sys
 import csv
 import hashlib
 import os
@@ -17,8 +18,12 @@ os.environ['PATH'] = str(root / '.tools/bin') + os.pathsep + os.environ['PATH']
 mapping = list(csv.DictReader(open('spec/theorem-mapping.csv')))
 output = Path('benchmarks/results.csv')
 modules = sorted(p.stem for p in Path('antt/src').glob('*.antt'))
-rows = [r for r in csv.reader(output.open()) if r[0] not in ('Agda', 'AnTT')]
-subprocess.run(['make','antt-native'],check=True)
+systems = ['Agda'] if '--agda-only' in sys.argv else ['Agda', 'AnTT']
+rows = [r for r in csv.reader(output.open()) if r[0] not in systems]
+if 'AnTT' in systems:
+    subprocess.run(['make','antt-native'],check=True)
+else:
+    modules = []
 subprocess.run(['python3','benchmarks/compare-agda.py'],check=True)
 agda = shutil.which('agda')
 antt = shutil.which('antt')
@@ -60,12 +65,19 @@ def measure(path, cmd, system, version, trust, lemmas):
 
 with tempfile.TemporaryDirectory() as tmp:
     for name,extra in [('Qualifiers',['sound','complete']),('Syntax',[]),('Subtyping',[]),
-                       ('ViewpointAdaptation',[]),('Helpers',['lift','mapLength','last','old'])]:
+                       ('ViewpointAdaptation',[]),('Helpers',['lift','mapLength','last','old']),
+                       ('Lookup','elim unique clash prefix-get parent-view nat-eq'.split()),
+                       ('Typing','class-ok select search-member weaken-dom dispatch'.split()),
+                       ('Refinement',('trans sym arity view-ro view-mut ro-up mut-up rb-down unview '
+                                      'unbot bot-down middle transport-param down adapt-concrete '
+                                      'transport-result mut-down imm-down fixed-bound trace-step start '
+                                      'finish mut-shape imm-shape rdm-shape rdm-up shape-step shapes').split()),
+                       ('StaticExamples',['creation']),('Pico',[])]:
         path = Path('agda',name+'.agda')
         target = Path(tmp,path.name)
         shutil.copyfile(path,target)
         names = [r['agda'].split('.')[1] for r in mapping if r['agda'].startswith(name+'.')]
-        assert all(n+' :' in path.read_text() for n in names)
+        assert all(n+' :' in path.read_text() for n in names + extra)
         measure(path,[agda,'--safe','-i',tmp,str(target)],'Agda',version,'safe / builtins',names+extra)
 for module in modules:
     path = Path('antt/src', module + '.antt')

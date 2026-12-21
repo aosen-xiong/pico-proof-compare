@@ -19,7 +19,7 @@ public = {s for s in (root / "rocq/scripts/public-theorems.txt").read_text().spl
 reference = {r["module"] + "." + r["name"] for r in inventory}
 assert public <= reference and len(reference) == len(inventory)
 covered = {}
-for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Dafny", "dafny/*.dfy"), ("AnTT", "antt/src/*.antt")]:
+for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Dafny", "dafny/*.dfy"), ("AnTT", "antt/src/*.antt"), ("Agda", "agda/*.agda")]:
     sources = {p.stem: p for p in root.glob(pattern)}
     rows = [r for r in results if r["system"] == system]
     assert len(rows) == len(sources) and {r["module"] for r in rows} == sources.keys(), system
@@ -38,13 +38,21 @@ for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Da
         targets = {r["antt"] for r in mappings}
         assert targets <= exports, sorted(targets - exports)
         assert len(targets) == len(mappings), "Repeated AnTT target"
+    if system == "Agda":
+        signatures = {module + "." + n for module, file in sources.items()
+                      for n in re.findall(r"^([\w-]+) +:", file.read_text(), re.M)}
+        targets = {r["agda"] for r in mappings}
+        assert targets <= signatures, sorted(targets - signatures)
+        assert len(targets) == len(names)
+        print(f"Agda covers {len(names)} results including {len(names & public)}/{len(public)} public results")
+        continue
     covered[system] = names
     auxiliary = sum(int(r["auxiliary"]) for r in rows)
     print(f"{system} covers {len(names)} results including {len(names & public)}/{len(public)} public results"
           f" and uses {auxiliary} auxiliary declarations")
     print("Public gaps", *sorted(public - names))
 common = set.intersection(*covered.values())
-print(f"{len(common)} shared reference statements")
+print(f"{len(common)} shared reference statements in Lean, Dafny and AnTT")
 for system, names in covered.items():
     for name in sorted(names - common):
         print(system, name)

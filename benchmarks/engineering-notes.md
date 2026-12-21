@@ -386,3 +386,28 @@ checks all three constructor instantiations, five operational examples
 and eight well-formedness examples. Rejecting a mutable receiver override
 under an RDM bound is a proof by elimination of the impossible qualifier
 subtyping judgment.
+
+### Agda static semantics
+
+Lookup uses an indexed collection relation. Its inheritance constructor
+substitutes the class's own fields directly for Rocq's equality witness.
+WFType packages the successful bound lookup with its adapted subtype and
+domain proofs. Typing uses total functions on the four scopes to select
+field adaptation, write permissions and call adaptation. Allowed records
+the scope constraint on calls, with positive Readonly witnesses for the
+two scopes left after excluding abstract and concrete. The local rule
+uses snoc for singleton append. Method lookup still selects the first
+matching name. Dispatch proves existence and signature refinement together.
+
+Refinement transports a predicate of a parameter and the return through
+the same chain of overrides. A child RDM parameter must come from RDM or
+Bot. If both parameters are RDM then the class bound is RDM, preserving
+the RDM-or-Bot return condition. This yields the parent Bot conclusion
+without an extra premise. Shape carries the joint return and receiver
+constraint through intermediate signatures. Concrete is the union of
+three pairs whose shared Bot case may have several witnesses.
+
+All Agda checks use --safe and builtins. A clean measurement copies modules
+in dependency order to a temporary directory. Later checks can load earlier
+interfaces. Pico is the aggregate import check. StaticExamples covers the
+three object creations and the seven examples independent of runtime typing.
