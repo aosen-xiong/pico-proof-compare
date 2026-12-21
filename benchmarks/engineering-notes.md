@@ -690,3 +690,9 @@ F* lookup uses indexed witnesses rather than a search with an arbitrary
 depth limit. Nested pattern matches expose the equal class and parent
 indices to Z3. This preserves the missing-class rules and does not assume
 a well-formed class table in the determinism proofs.
+
+The F* static semantics uses dependent records for well-formedness.
+Method well-formedness carries an output environment and its return
+derivation. Dispatch computes the declaring class and a subtype path.
+The transitive case constructs the intermediate lookup before composing
+the two refinement proofs.
