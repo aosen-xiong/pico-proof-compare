@@ -663,3 +663,8 @@ LabelCall follows refinement by induction over the override chain. A
 return adapted by an immutable class bound uses runtime agreement with
 the superclass bound. A receiver-dependent formal parameter in the selected
 method must originate from an RDM or bottom parameter in the static method.
+
+LabelProof performs induction on eval_stmt with the palette and assignment
+generalized. The call case applies the induction hypothesis under a fresh
+palette. In the sequence case, preservation supplies a well-formed
+intermediate configuration and old labels agree across both steps.

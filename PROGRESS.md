@@ -105,3 +105,4 @@ lifting and projection, expression reads and constructor argument links.
 These are auxiliary lemmas and add no Rocq mappings.
 LabelHeap verifies the corresponding write and allocation steps.
 LabelCall verifies entry and return through dynamic dispatch.
+LabelProof proves the full successful big-step induction.
