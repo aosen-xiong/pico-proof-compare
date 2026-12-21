@@ -85,6 +85,8 @@ with tempfile.TemporaryDirectory() as tmp:
                                       'ordinary-target pass-rdm pass-abs pass-ro pass view-base pass-value slot-view '
                                       'heap-fit to-slot replace-slot heap-write updated-heap write-ext snoc-case heap-append '
                                       'created created-agrees init-one initialize creation-args this-ref').split()),
+                       ('Preservation',('pass-list self-rdm pass-self static-frame declaring safe-scope call-result '
+                                        'resume allowed-mode runtime-write forbidden write-safe').split()),
                        ('Pico',[])]:
         path = Path('agda',name+'.agda')
         target = Path(tmp,path.name)

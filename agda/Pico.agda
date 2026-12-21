@@ -16,3 +16,4 @@ import ReachExamples
 open import Properties public
 open import Dispatch public
 open import HeapChange public
+open import Preservation public

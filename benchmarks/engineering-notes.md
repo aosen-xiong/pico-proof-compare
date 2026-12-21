@@ -456,3 +456,17 @@ extends the heap and uses the constructor parameter to field relation
 to show that the new object is well formed. The same argument transfer
 lemma applies to all four scopes. The key premise excludes a non-null
 value whose target is Lost, since only Bot can be its subtype.
+
+### Agda type soundness
+
+Static call frames use the caller's view of the method. The special RO
+receiver with an RDM contract is handled separately. Signature refinement
+then transports the frame to the runtime declaration. On successful return,
+the body preserves the receiver address. The heap extension lemma restores
+the suspended caller's typing before assigning the return value. This is
+a structural induction on Eval, including the subderivation for the body.
+
+The no-mutation proof uses preservation for a successful sequence prefix.
+A failed call can only propagate a mutation exception from its body, so
+the induction hypothesis applies with the verified callee frame. These
+proofs use neither a depth bound nor an explicit operational stack.
