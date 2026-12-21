@@ -554,3 +554,21 @@ It never replaces qsub in a typing rule. The shared summary gives the
 joint result and parameter constraints without separate path inductions.
 Structured proof blocks now count in proof lines from the first proof
 command through the end of the fact.
+
+### Isabelle big-step evaluation
+
+Runtime configurations use list_all2 on the runtime and static environments
+for each receiver context. Given the explicit length equality, its indexed
+characterization is exactly Rocq's pointwise correspondence. Runtime types
+are pairs. Mapping the runtime type selector over a successful object lookup
+also witnesses existence of that object. Runtime assignability is the static
+assignability function restricted to the two runtime qualifiers.
+
+The inductive statement relation combines the two non-OK body outcomes
+using a disequality guard, and uses an outcome variable for the second
+statement of a sequence. A successful call updates the caller's environment.
+An exceptional body propagates the callee's environment and heap unchanged.
+The determinism proof inverts the second derivation with a rule specific
+to the statement constructor and uses metis for the matching cases.
+The heap type lemma is proved for all outcomes before specialization to OK.
+The benchmark counts explicit inversion declarations as auxiliary facts.

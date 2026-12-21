@@ -1,1 +1,1 @@
-session Pico = HOL + theories Dispatch
+session Pico = HOL + theories Bigstep

@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for source in sources:
         text = source.read_text()
         assert not re.search(r"\b(sorry|oops|axiomatization|skip_proofs|quick_and_dirty)\b", text)
-        facts = set(re.findall(r"^lemmas? (\w+)", text, re.M)) - {"vpa_defs"}
+        facts = set(re.findall(r"^(?:lemmas?|inductive_cases) (\w+)", text, re.M)) - {"vpa_defs"}
         mapped = {r["isabelle"].split(".")[1] for r in mapping
                   if r["isabelle"].startswith(source.stem + ".")}
         assert mapped <= facts, mapped - facts
@@ -35,11 +35,11 @@ with tempfile.TemporaryDirectory() as tmp:
         proof = 0
         in_fact = in_proof = False
         for line in lines:
-            if line.startswith(("lemma ", "lemmas ")):
+            if line.startswith(("lemma ", "lemmas ", "inductive_cases ")):
                 in_fact, in_proof = True, False
             elif line.startswith(("definition ", "text ", "abbreviation ", "inductive ", "end")):
                 in_fact, in_proof = False, False
-            if in_fact and line.startswith(("proof", "using ", "unfolding ", "by ", "lemmas ")):
+            if in_fact and line.startswith(("proof", "using ", "unfolding ", "by ", "lemmas ", "apply ", "inductive_cases ")):
                 in_proof = True
             proof += int(in_proof)
         Path(tmp, "ROOT").write_text("session PicoMeasure = HOL +\n  theories " + source.stem + "\n")
