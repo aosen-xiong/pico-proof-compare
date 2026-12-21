@@ -28,3 +28,10 @@ antt-native:
 
 ANTT ?= $(if $(wildcard .tools/bin/antt),$(abspath .tools/bin/antt),antt)
 AGDA ?= $(if $(wildcard .tools/bin/agda),$(abspath .tools/bin/agda),agda)
+
+FSTAR ?= $(if $(wildcard .tools/fstar/bin/fstar.exe),$(abspath .tools/fstar/bin/fstar.exe),fstar.exe)
+.PHONY: fstar fstar-audit
+fstar:
+	FSTAR="$(FSTAR)" python3 benchmarks/check-fstar.py
+fstar-audit:
+	FSTAR="$(FSTAR)" python3 benchmarks/check-fstar.py --measure

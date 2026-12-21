@@ -1,6 +1,6 @@
 # PICO progress
 
-Lean 4.37.0, Dafny 4.11.0, AnTT 3237c14 and Agda 2.9.0 each check all five requested milestones. The Rocq snapshot at
+Lean 4.37.0, Dafny 4.11.0, AnTT 3237c14, Agda 2.9.0 and Isabelle2026 each check all five requested milestones. The Rocq snapshot at
 228ea9f remains unchanged. Coverage is by mathematical statement, with
 the different readonly proof described in the [engineering log](benchmarks/engineering-notes.md).
 
@@ -98,3 +98,8 @@ Like Lean, Dafny, AnTT and Agda, the proof uses nested frame labels in place
 of the two Rocq history lemmas. The label invariant is external to the
 unchanged big-step semantics. Run `make isabelle` for the Pico session or
 `make isabelle-audit` for the 212 finite cases and measurements.
+
+## F*
+
+F* 2026.12.20 with Z3 4.13.3 checks Phase 1, including 46 mappings and
+212 finite adaptation cases. Run `make fstar` or `make fstar-audit`.

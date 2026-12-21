@@ -674,3 +674,14 @@ objects. Every initial non-null variable reaches its own location, so the
 Rocq environment premise suffices. The stronger internal field guarantee
 does not need the target reachability premise. The statement and call
 corollaries keep it, including the versions with an explicit final object.
+
+### F* foundations
+
+The finite qualifier and method scope relations are Boolean predicates,
+including the exception to reflexivity at Lost. Z3 discharges the concrete
+cases. Class and qualified subtyping use indexed derivations in Type0.
+Recursion on a derivation constructs the class witness and proves the
+qualifier projection. Generic list lemmas use propositional equality and
+work without decidable element equality. F* requires lowercase initial
+letters for functions, so Forall and Forall2 mappings start with lowercase.
+See [F* verification](../fstar/README.md) for the trust and timing model.
