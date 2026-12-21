@@ -40,7 +40,7 @@ for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Da
         assert len(targets) == len(mappings), "Repeated AnTT target"
     if system == "Agda":
         signatures = {module + "." + n for module, file in sources.items()
-                      for n in re.findall(r"^([\w-]+) +:", file.read_text(), re.M)}
+                      for n in re.findall(r"^([\w′-]+) +:", file.read_text(), re.M)}
         targets = {r["agda"] for r in mappings}
         assert targets <= signatures, sorted(targets - signatures)
         assert len(targets) == len(names)

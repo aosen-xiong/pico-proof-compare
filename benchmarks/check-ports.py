@@ -77,7 +77,15 @@ with tempfile.TemporaryDirectory() as tmp:
                                    'return-unique write-unique write-keeps-type write-heap').split()),
                        ('DynamicExamples',[]),
                        ('Reachability','cut map-length range-length range-member remove-one count dom-dec slot-dec within-dec bounded'.split()),
-                       ('ReachExamples','two-hops cycle-edge unreachable dangling outside'.split()),('Pico',[])]:
+                       ('ReachExamples','two-hops cycle-edge unreachable dangling outside'.split()),('Properties',('selected ctor-wf def-eq refl≤ trans≤ longer project-get project-inv '
+                                      'project-stable stable-this context map-index all-index all-build values '
+                                      'live-values from-values extend-all extend-pairs snoc-head assign-value typed-sub').split()),
+                       ('Dispatch','super-use adapt-agree return-rdm return-abs return-ro agree-at convert-args'.split()),
+                       ('HeapChange',('by-eval by-append move-at move-typed move-all move-slot move-object move-config '
+                                      'ordinary-target pass-rdm pass-abs pass-ro pass view-base pass-value slot-view '
+                                      'heap-fit to-slot replace-slot heap-write updated-heap write-ext snoc-case heap-append '
+                                      'created created-agrees init-one initialize creation-args this-ref').split()),
+                       ('Pico',[])]:
         path = Path('agda',name+'.agda')
         target = Path(tmp,path.name)
         shutil.copyfile(path,target)

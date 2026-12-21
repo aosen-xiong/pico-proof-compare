@@ -7,7 +7,7 @@ This repository compares mechanizations of the same PICO calculus. Start with [q
 | rocq | Rocq | Reference snapshot of [pico-rocq](https://github.com/aosen-xiong/pico-rocq/tree/5a085ce10194284053ba4051672b9d0f9117600d) |
 | antt | Rattle / AnTT | All five phases verified natively, with 254 mapped statements. Linux dual-kernel rerun pending. See [coverage](antt/NEXT-STAGE.md). |
 | lean | Lean 4 | See [progress](PROGRESS.md) |
-| agda | Agda | Phases 1 and 2 verified in safe mode |
+| agda | Agda | Phases 1 through 3 verified in safe mode |
 | isabelle | Isabelle/HOL | Unchecked starter proof |
 | dafny | Dafny | See [progress](PROGRESS.md) |
 | fstar | F* | Scheduled after the other six systems |

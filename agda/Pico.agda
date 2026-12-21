@@ -13,3 +13,6 @@ open import Bigstep public
 import DynamicExamples
 open import Reachability public
 import ReachExamples
+open import Properties public
+open import Dispatch public
+open import HeapChange public

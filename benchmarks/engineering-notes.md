@@ -443,3 +443,16 @@ may revisit subproblems. Its initial domain check prevents an out-of-range
 location from being reachable from itself. Five normalization tests exercise
 a cycle, a two-edge path, an unreachable target, a dangling reference and
 out-of-range reflexivity.
+
+### Agda runtime properties
+
+Properties converts the pointwise configuration condition to All₂ for
+structural proofs on argument lists. Rebuilding a configuration derives
+liveness directly from typing. Dispatch uses agreement of the runtime
+qualifier with every ancestor bound to transport parameter and return
+types through overrides. HeapChange uses a relation preserving only the
+runtime types of old locations. A write may change their fields. Allocation
+extends the heap and uses the constructor parameter to field relation
+to show that the new object is well formed. The same argument transfer
+lemma applies to all four scopes. The key premise excludes a non-null
+value whose target is Lost, since only Bot can be its subtype.

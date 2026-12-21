@@ -80,8 +80,7 @@ these two auxiliary invariants.
 Agda 2.9.0 checks all 46 foundations and all 49 static semantics results
 in safe mode, plus three constructor instantiations and seven static
 well-formedness examples. All 20 Bigstep results and the six runtime
-examples also check, along with all 16 reachability results. This gives 147 mappings.
-Properties remains in Phase 3. Run `make agda` and
+examples also check, along with all 16 reachability results. All 57 Properties results also check, completing Phase 3 with 204 mappings. Run `make agda` and
 `python3 benchmarks/check-ports.py --agda-only` for a clean measurement
 including the 212 adaptation equations.
 
