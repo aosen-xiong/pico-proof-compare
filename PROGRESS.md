@@ -92,17 +92,9 @@ The proof uses nested frame labels and leaves the big-step judgment unchanged.
 Run `make antt-native` locally. The second kernel requires Linux and has
 only checked the earlier 347-declaration snapshot.
 
-Isabelle2026/HOL verifies 248 mapped results including 16 of 20 public
-statements. Phases 1 through 4 account for 196 results. The next 52 cover
-abstract and concrete preservation, strict writes, regression examples,
-execution confinement, and readonly frames. The readonly and transitive
-statement and call proofs remain open. Run `make isabelle` for the Pico
-session or `make isabelle-audit` for the 212 finite cases and measurements.
-F* follows the other six systems.
-
-Isabelle additionally verifies the frame-label representation, label
-lifting and projection, expression reads and constructor argument links.
-These are auxiliary lemmas and add no Rocq mappings.
-LabelHeap verifies the corresponding write and allocation steps.
-LabelCall verifies entry and return through dynamic dispatch.
-LabelProof proves the full successful big-step induction.
+Isabelle2026/HOL verifies all five phases, with 254 mapped results and 18 of
+20 public statements. All four state-preservation theorems are checked.
+Like Lean, Dafny, AnTT and Agda, the proof uses nested frame labels in place
+of the two Rocq history lemmas. The label invariant is external to the
+unchanged big-step semantics. Run `make isabelle` for the Pico session or
+`make isabelle-audit` for the 212 finite cases and measurements.

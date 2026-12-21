@@ -668,3 +668,9 @@ LabelProof performs induction on eval_stmt with the palette and assignment
 generalized. The call case applies the induction hypothesis under a fresh
 palette. In the sequence case, preservation supplies a well-formed
 intermediate configuration and old labels agree across both steps.
+
+ReadonlyState instantiates the induction with identical labels for old
+objects. Every initial non-null variable reaches its own location, so the
+Rocq environment premise suffices. The stronger internal field guarantee
+does not need the target reachability premise. The statement and call
+corollaries keep it, including the versions with an explicit final object.

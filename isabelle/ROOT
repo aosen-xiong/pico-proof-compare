@@ -1,1 +1,1 @@
-session Pico = HOL + theories LabelProof
+session Pico = HOL + theories ReadonlyState

@@ -169,3 +169,4 @@ Isabelle,Isabelle2026,arm64,Labels,3f169604027890a55d3fe6447601a3b76da08a3702ee1
 Isabelle,Isabelle2026,arm64,LabelHeap,1e8e61c84c5326ca45e40836e31d680398c805cd6678f609d3b48c58ae0ae90c,36,110,0,0,9,31.775,2128199680,HOL / session including imports
 Isabelle,Isabelle2026,arm64,LabelCall,5ce01061585902435a96271de95bea56210febbda2447fc7426a5cfdd9285b99,48,85,1,0,14,32.541,1752104960,HOL / session including imports
 Isabelle,Isabelle2026,arm64,LabelProof,ee8b7fff9dc1bac37751c6c897a37f48ca9079c8aa78b4efebafb70223d40b2a,21,60,0,0,7,34.684,1673543680,HOL / session including imports
+Isabelle,Isabelle2026,arm64,ReadonlyState,282c9ca2789c47a50f881d52d87227d722a2cad11aa7baf59b9f2b19448c7a89,54,34,1,6,6,33.534,2478374912,HOL / session including imports

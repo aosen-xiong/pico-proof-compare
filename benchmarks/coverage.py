@@ -49,15 +49,13 @@ for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Da
                  for name in re.findall(r"^lemmas? ([\w\x27]+)", file.read_text(), re.M)}
         targets = {r["isabelle"] for r in mappings}
         assert targets <= facts and len(targets) == len(names), targets - facts
-        print(f"Isabelle covers {len(names)} results including {len(names & public)}/{len(public)} public results")
-        continue
     covered[system] = names
     auxiliary = sum(int(r["auxiliary"]) for r in rows)
     print(f"{system} covers {len(names)} results including {len(names & public)}/{len(public)} public results"
           f" and uses {auxiliary} auxiliary declarations")
     print("Public gaps", *sorted(public - names))
 common = set.intersection(*covered.values())
-print(f"{len(common)} shared reference statements in Lean, Dafny, AnTT and Agda")
+print(f"{len(common)} shared reference statements in Lean, Dafny, AnTT, Agda and Isabelle")
 for system, names in covered.items():
     for name in sorted(names - common):
         print(system, name)
