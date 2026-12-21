@@ -658,3 +658,8 @@ LabelHeap uses confinement of raw edge targets to transport all old graph
 facts when the fresh location gets a label. The allocation proof first
 transports the argument environment, so it can reuse the same constructor
 link lemma without a second traversal of the arguments.
+
+LabelCall follows refinement by induction over the override chain. A
+return adapted by an immutable class bound uses runtime agreement with
+the superclass bound. A receiver-dependent formal parameter in the selected
+method must originate from an RDM or bottom parameter in the static method.

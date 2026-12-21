@@ -1,1 +1,1 @@
-session Pico = HOL + theories LabelHeap
+session Pico = HOL + theories LabelCall

@@ -167,3 +167,4 @@ Isabelle,Isabelle2026,arm64,Confinement,257e3670f80ecfccdc49643e9dd641a4f06fb389
 Isabelle,Isabelle2026,arm64,ReadonlyFrame,07252ec5b489f54514de4ba1c07cd109c32427807c64b5bd5a0353d7432a9959,29,27,1,5,0,23.449,2328788992,HOL / session including imports
 Isabelle,Isabelle2026,arm64,Labels,3f169604027890a55d3fe6447601a3b76da08a3702ee1eb87c3eeecac57a47c9,69,65,14,0,16,31.615,2066120704,HOL / session including imports
 Isabelle,Isabelle2026,arm64,LabelHeap,1e8e61c84c5326ca45e40836e31d680398c805cd6678f609d3b48c58ae0ae90c,36,110,0,0,9,31.775,2128199680,HOL / session including imports
+Isabelle,Isabelle2026,arm64,LabelCall,5ce01061585902435a96271de95bea56210febbda2447fc7426a5cfdd9285b99,48,85,1,0,14,32.541,1752104960,HOL / session including imports
