@@ -627,3 +627,7 @@ RDM and immutable fields.
 The Writes theory isolates the strict-scope receiver restriction. The two
 direct field-write regressions reuse the corresponding big-step rules.
 The sequence examples check the intermediate state and exception outcome.
+
+The three allocation examples specialize one proof over all constructor
+qualifiers. The override examples exercise variance and the different
+receiver checks for mutable and receiver-dependent class bounds.
