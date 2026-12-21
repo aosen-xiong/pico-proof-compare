@@ -11,3 +11,9 @@ pub mod Targets
 pub mod Override
 pub mod Frames
 pub mod Calls
+pub mod Locals
+pub mod Extension
+pub mod Writes
+pub mod Allocation
+pub mod Returns
+pub mod Preservation

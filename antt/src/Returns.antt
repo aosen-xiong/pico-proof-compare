@@ -1,0 +1,130 @@
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl, subst
+from std.Logic use inl, inr
+from std.Bool use Bool, true, false
+from pico.Bigstep use r_muttype, r_basetype, r_type, vpa_mutability_runtime_bound_agree, wf_rtypeuse, qualifier_typable_context, wf_heap, typed_at, wf_r_typable, typed_value, widen
+from pico.Calls use view, viewQ, view_cases, independent
+from pico.Dispatch use method_signature_refinement_receiver_base
+from pico.Frames use runtime_qualifier_agrees_with_super_bound
+from pico.Helpers use runtime_getObj, runtime_getObj_dom, bound
+from pico.Override use wf_r_typable_override_return
+from pico.Subtyping use q_subtype, base_subtype, base_trans, qualified_type_subtype, qualified_type_subtype_base_subtype, qualified_type_subtype_q_subtype, base_subtype_domain
+from pico.Syntax use q, RDM, Lost, q_c, qualified_type, method_sig, class_table, q_r, Mut_r, Imm_r, runtime_type, Loc, value, Null_a, Iot, Obj, heap
+from pico.Targets use base_object
+from pico.Typing use method_signature_refinement, msr_refl, msr_override, msr_trans, wf_class_table
+from pico.ViewpointAdaptation use vpa_mutability_qq_abstract_state, vpa_mutability_qq_readonly_state, vpa_mutability_tt_abstract_state, vpa_mutability_tt_readonly_state, vpa_mutability_runtime
+
+lost_ok : (v w : q_r) → qualifier_typable_context v Lost w
+unfolding vpa_mutability_runtime
+lost_ok Mut_r Mut_r = tt
+lost_ok Mut_r Imm_r = tt
+lost_ok Imm_r Mut_r = tt
+lost_ok Imm_r Imm_r = tt
+
+relative_eq : (v k : q_r) → qualifier_typable_context v RDM k → v ≡ k
+unfolding vpa_mutability_runtime
+relative_eq Mut_r Mut_r h = refl
+relative_eq Mut_r Imm_r h = absurd h
+relative_eq Imm_r Mut_r h = absurd h
+relative_eq Imm_r Imm_r h = refl
+
+return_view : (m : Bool) (v k w : q_r) (p z : q) →
+  qualifier_typable_context k p w → qualifier_typable_context v z k → qualifier_typable_context v (viewQ m p z) w
+return_view m v k w p z recv val =
+  elim (view_cases m p z) [
+    inl lost ↦ rw lost (lost_ok v w)
+    | inr cases ↦ elim cases [
+      inl fixed ↦ rw fixed.0 (independent v w k z fixed.1 val)
+      | inr rel ↦ let eq = relative_eq v k (rw (← rel.1.0) val) in rw (rel.0, eq) recv ] ]
+
+pub call_return_qualifier_typable_abstract : (v k w : q_r) (p z u : q) →
+  qualifier_typable_context k p w → qualifier_typable_context v z k →
+  q_subtype (vpa_mutability_qq_abstract_state p z) u → qualifier_typable_context v u w
+call_return_qualifier_typable_abstract v k w p z u recv val sub =
+  widen v w sub (return_view false v k w p z recv val)
+
+pub call_return_qualifier_typable_readonly : (v k w : q_r) (p z u : q) →
+  qualifier_typable_context k p w → qualifier_typable_context v z k →
+  q_subtype (vpa_mutability_qq_readonly_state p z) u → qualifier_typable_context v u w
+call_return_qualifier_typable_readonly v k w p z u recv val sub =
+  widen v w sub (return_view true v k w p z recv val)
+
+pub refinement_preserves_return_typability : {CT : class_table} {h : heap} {i c : Loc} {k : q_r} {x y : method_sig} →
+  method_signature_refinement CT x y →
+  ((d : Loc) (b : q_c) → base_subtype CT c d → bound CT d ≡ some b → vpa_mutability_runtime_bound_agree k b ≡ true) →
+  base_subtype CT c x.mreceiver.sctype → wf_r_typable CT h i x.mret k → wf_r_typable CT h i y.mret k
+refinement_preserves_return_typability msr_refl agree base val = val
+refinement_preserves_return_typability {h = h} {i = i} {k = k} {x = x} {y = y} (msr_override {qc} bd sub ws ok) agree base val =
+  wf_r_typable_override_return {h = h} {i = i} {p = y.mret} {k = k} {b = qc} (agree x.mreceiver.sctype qc base bd) val ok.1.1.0
+refinement_preserves_return_typability {h = h} {i = i} {k = k} (msr_trans a1 b) agree base val =
+  let mid = base_trans base (method_signature_refinement_receiver_base a1 (base_subtype_domain base).1) in
+  refinement_preserves_return_typability {h = h} {i = i} {k = k} b agree mid
+    (refinement_preserves_return_typability {h = h} {i = i} {k = k} a1 agree base val)
+
+runtime_qual : (CT : class_table) (h : heap) (i : Loc) (k w : q_r) (t : qualified_type) →
+  r_muttype h i ≡ some k → wf_r_typable CT h i t w → qualifier_typable_context k t.sqtype w
+runtime_qual CT h i k w t mu val = step (runtime_getObj h i) refl
+  where
+    step : (z : Option Obj) → runtime_getObj h i ≡ z → qualifier_typable_context k t.sqtype w
+    step none eq = absurd (rw eq at val)
+    step (some o) eq =
+      let m = rw eq at mu in
+      let p = rw eq at val in
+      let e : k ≡ o.rt_type.rqtype = cc in rw e p.1
+
+result_at : (m : Bool) (CT : class_table) (k w : q_r) (t z u : qualified_type) (o : Option runtime_type) →
+  qualifier_typable_context k t.sqtype w → typed_at CT z k o → qualified_type_subtype CT (view m t z) u → typed_at CT u w o
+unfolding vpa_mutability_tt_abstract_state vpa_mutability_tt_readonly_state
+result_at m CT k w t z u none recv val sub = absurd val
+result_at false CT k w t z u (some rt) recv val sub =
+  (base_trans val.0 (qualified_type_subtype_base_subtype sub),
+    call_return_qualifier_typable_abstract rt.rqtype k w t.sqtype z.sqtype u.sqtype recv val.1 (qualified_type_subtype_q_subtype sub))
+result_at true CT k w t z u (some rt) recv val sub =
+  (base_trans val.0 (qualified_type_subtype_base_subtype sub),
+    call_return_qualifier_typable_readonly rt.rqtype k w t.sqtype z.sqtype u.sqtype recv val.1 (qualified_type_subtype_q_subtype sub))
+
+pub wf_r_typable_call_return_abstract : {CT : class_table} {h : heap} {i j : Loc} {w k : q_r} {t z u : qualified_type} →
+  r_muttype h i ≡ some k → wf_r_typable CT h i t w → wf_r_typable CT h j z k →
+  qualified_type_subtype CT (vpa_mutability_tt_abstract_state t z) u → wf_r_typable CT h j u w
+wf_r_typable_call_return_abstract {CT} {h} {i} {j} {w} {k} {t} {z} {u} mu recv val sub =
+  result_at false CT k w t z u (r_type h j) (runtime_qual CT h i k w t mu recv) val sub
+
+pub wf_r_typable_call_return_readonly : {CT : class_table} {h : heap} {i j : Loc} {w k : q_r} {t z u : qualified_type} →
+  r_muttype h i ≡ some k → wf_r_typable CT h i t w → wf_r_typable CT h j z k →
+  qualified_type_subtype CT (vpa_mutability_tt_readonly_state t z) u → wf_r_typable CT h j u w
+wf_r_typable_call_return_readonly {CT} {h} {i} {j} {w} {k} {t} {z} {u} mu recv val sub =
+  result_at true CT k w t z u (r_type h j) (runtime_qual CT h i k w t mu recv) val sub
+result : (m : Bool) {CT : class_table} {h : heap} {i j c : Loc} {k w : q_r} {t u : qualified_type} {x y : method_sig} →
+  wf_class_table CT → wf_heap CT h → r_basetype h i ≡ some c → r_muttype h i ≡ some k →
+  wf_r_typable CT h i t w → method_signature_refinement CT x y → base_subtype CT c x.mreceiver.sctype →
+  wf_r_typable CT h j x.mret k → qualified_type_subtype CT (view m t y.mret) u → wf_r_typable CT h j u w
+result m {CT} {h} {i} {j} {c} {k} {w} {t} {u} {x} {y} wc wh base mu recv ref sub val ret =
+  let o = base_object h i c base in
+  let a1 = wh i (runtime_getObj_dom i o.0 h o.1) in
+  let a2 = rw o.1 at a1 in
+  let a3 = rw o.1 at mu in
+  let eq : k ≡ o.0.rt_type.rqtype = cc in
+  let info : wf_rtypeuse CT k c = subst (wf_rtypeuse CT k) o.2 (rw eq a2.0) in
+  let p = refinement_preserves_return_typability {h = h} {i = j} {k = k} ref
+    (λ d b s bd. runtime_qualifier_agrees_with_super_bound {k = k} wc s info bd) sub val in
+  result_at m CT k w t y.mret u (r_type h j) (runtime_qual CT h i k w t mu recv) p ret
+
+pub refinement_preserves_call_result_abstract : {CT : class_table} {h : heap} {i j c : Loc} {k w : q_r} {t u : qualified_type} {x y : method_sig} →
+  wf_class_table CT → wf_heap CT h → r_basetype h i ≡ some c → r_muttype h i ≡ some k →
+  wf_r_typable CT h i t w → method_signature_refinement CT x y → base_subtype CT c x.mreceiver.sctype →
+  wf_r_typable CT h j x.mret k → qualified_type_subtype CT (vpa_mutability_tt_abstract_state t y.mret) u → wf_r_typable CT h j u w
+refinement_preserves_call_result_abstract = result false
+
+pub refinement_preserves_call_result_readonly : {CT : class_table} {h : heap} {i j c : Loc} {k w : q_r} {t u : qualified_type} {x y : method_sig} →
+  wf_class_table CT → wf_heap CT h → r_basetype h i ≡ some c → r_muttype h i ≡ some k →
+  wf_r_typable CT h i t w → method_signature_refinement CT x y → base_subtype CT c x.mreceiver.sctype →
+  wf_r_typable CT h j x.mret k → qualified_type_subtype CT (vpa_mutability_tt_readonly_state t y.mret) u → wf_r_typable CT h j u w
+refinement_preserves_call_result_readonly = result true
+
+pub returned : (m : Bool) (CT : class_table) (h : heap) (i c : Loc) (k w : q_r) (t u : qualified_type) (v : value) {x y : method_sig} →
+  wf_class_table CT → wf_heap CT h → r_basetype h i ≡ some c → r_muttype h i ≡ some k →
+  wf_r_typable CT h i t w → method_signature_refinement CT x y → base_subtype CT c x.mreceiver.sctype →
+  typed_value CT h x.mret k v → qualified_type_subtype CT (view m t y.mret) u → typed_value CT h u w v
+returned m CT h i c k w t u Null_a wc wh base mu recv ref sub val ret = tt
+returned m CT h i c k w t u (Iot j) wc wh base mu recv ref sub val ret =
+  result m {j = j} {w = w} {t = t} wc wh base mu recv ref sub val ret

@@ -1,0 +1,163 @@
+from Prim.Native.Nat use zero
+from native.Decide use ℕ_discrete
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl
+from std.Bool use Bool, true, false
+from pico.Bigstep use update_field, update_field_length, qualifier_typable_heap, qualifier_typable_context, wf_field_value, wf_heap, typed_value, wf_r_config, OK, eval_stmt, SBS_FldWrite, corr
+from pico.Calls use view, call_value
+from pico.Extension use Ext, eval_ext, config_lift, fields_lift, obj_lift
+from pico.Helpers use runtime_getObj, runtime_getVal, static_getType, update, update_same, update_diff, update_length, gget_dom, runtime_getObj_dom, gget_Some, Forall2_update
+from pico.Safety use extract_receiver_from_wf_config
+from pico.Subtyping use gget, qualified_type_subtype
+from pico.Syntax use q, Mut, Imm, RDM, RO, Lost, Bot, q_f, Mut_f, Imm_f, RDM_f, RO_f, qualified_type, Build_qualified_type, s_env, SFldWrite, field_def, method_scope, AbstractState, ReadonlyState, class_table, q_r, Mut_r, Imm_r, Loc, value, Null_a, Iot, r_env, Obj, set_fields_map, heap
+from pico.Typing use FieldLookup, FL_Found, qf2q, stmt_typing, ST_FldWrite_abstract_state, ST_FldWrite_concrete_state, ST_FldWrite_readonly_state, ST_FldWrite_transitive_state, collect_fields_deterministic_rel, field_inheritance_subtyping
+from pico.ViewpointAdaptation use vpa_mutability_qq_abstract_state, vpa_mutability_qq_readonly_state, vpa_mutability_tt_abstract_state, vpa_mutability_tt_readonly_state, vpa_mutability_stype_fld_abstract_state, vpa_mutability_stype_fld_readonly_state, vpa_mutability_rec_fld, vpa_mutability_runtime
+
+abbrev pub raw_field : field_def → qualified_type
+raw_field fd = Build_qualified_type (qf2q fd.ftype.mutability) fd.ftype.f_base_type
+
+abbrev field_view : Bool → q → q_f → q
+field_view false = vpa_mutability_stype_fld_abstract_state
+field_view true = vpa_mutability_stype_fld_readonly_state
+
+-- The two field tables are the restrictions of the argument tables to field qualifiers.
+table : (m : Bool) (p : q) (f : q_f) →
+  field_view m p f ≡ (view m (Build_qualified_type p zero) (Build_qualified_type (qf2q f) zero)).sqtype
+unfolding vpa_mutability_tt_abstract_state vpa_mutability_tt_readonly_state vpa_mutability_qq_abstract_state vpa_mutability_qq_readonly_state vpa_mutability_stype_fld_abstract_state vpa_mutability_stype_fld_readonly_state
+table false Mut Mut_f = refl
+table false Mut Imm_f = refl
+table false Mut RDM_f = refl
+table false Mut RO_f = refl
+table false Imm Mut_f = refl
+table false Imm Imm_f = refl
+table false Imm RDM_f = refl
+table false Imm RO_f = refl
+table false RO Mut_f = refl
+table false RO Imm_f = refl
+table false RO RDM_f = refl
+table false RO RO_f = refl
+table false Lost Mut_f = refl
+table false Lost Imm_f = refl
+table false Lost RDM_f = refl
+table false Lost RO_f = refl
+table false Bot Mut_f = refl
+table false Bot Imm_f = refl
+table false Bot RDM_f = refl
+table false Bot RO_f = refl
+table false RDM Mut_f = refl
+table false RDM Imm_f = refl
+table false RDM RDM_f = refl
+table false RDM RO_f = refl
+table true Mut Mut_f = refl
+table true Mut Imm_f = refl
+table true Mut RDM_f = refl
+table true Mut RO_f = refl
+table true Imm Mut_f = refl
+table true Imm Imm_f = refl
+table true Imm RDM_f = refl
+table true Imm RO_f = refl
+table true RO Mut_f = refl
+table true RO Imm_f = refl
+table true RO RDM_f = refl
+table true RO RO_f = refl
+table true Lost Mut_f = refl
+table true Lost Imm_f = refl
+table true Lost RDM_f = refl
+table true Lost RO_f = refl
+table true Bot Mut_f = refl
+table true Bot Imm_f = refl
+table true Bot RDM_f = refl
+table true Bot RO_f = refl
+table true RDM Mut_f = refl
+table true RDM Imm_f = refl
+table true RDM RDM_f = refl
+table true RDM RO_f = refl
+
+field_eq : (m : Bool) (t : qualified_type) (fd : field_def) →
+  Build_qualified_type (field_view m t.sqtype fd.ftype.mutability) fd.ftype.f_base_type ≡ view m t (raw_field fd)
+unfolding vpa_mutability_tt_abstract_state vpa_mutability_tt_readonly_state
+field_eq false t fd = rw (table false t.sqtype fd.ftype.mutability) refl
+field_eq true t fd = rw (table true t.sqtype fd.ftype.mutability) refl
+
+heap_qual : (v k : q_r) (f : q_f) → qualifier_typable_context v (qf2q f) k →
+  qualifier_typable_heap v (vpa_mutability_rec_fld k f)
+unfolding vpa_mutability_runtime vpa_mutability_rec_fld
+heap_qual Mut_r Mut_r Mut_f p = p
+heap_qual Mut_r Mut_r Imm_f p = p
+heap_qual Mut_r Mut_r RDM_f p = p
+heap_qual Mut_r Mut_r RO_f p = p
+heap_qual Mut_r Imm_r Mut_f p = p
+heap_qual Mut_r Imm_r Imm_f p = p
+heap_qual Mut_r Imm_r RDM_f p = p
+heap_qual Mut_r Imm_r RO_f p = p
+heap_qual Imm_r Mut_r Mut_f p = p
+heap_qual Imm_r Mut_r Imm_f p = p
+heap_qual Imm_r Mut_r RDM_f p = p
+heap_qual Imm_r Mut_r RO_f p = p
+heap_qual Imm_r Imm_r Mut_f p = p
+heap_qual Imm_r Imm_r Imm_f p = p
+heap_qual Imm_r Imm_r RDM_f p = p
+heap_qual Imm_r Imm_r RO_f p = p
+
+pub to_field : (CT : class_table) (h : heap) (k : q_r) (v : value) (fd : field_def) →
+  typed_value CT h (raw_field fd) k v → wf_field_value CT h k v fd
+to_field CT h k Null_a fd val = tt
+to_field CT h k (Iot i) fd val = step (runtime_getObj h i) refl
+  where
+    step : (z : Option Obj) → runtime_getObj h i ≡ z → wf_field_value CT h k (Iot i) fd
+    step none eq = absurd (rw eq at val)
+    step (some o) eq =
+      let a = rw eq at val in
+      rw eq (o.rt_type, refl, a.0, heap_qual o.rt_type.rqtype k fd.ftype.mutability a.1)
+
+heap_write : {CT : class_table} {h : heap} {i f : Loc} {o : Obj} {fd : field_def} {v : value} →
+  wf_heap CT h → runtime_getObj h i ≡ some o → FieldLookup CT o.rt_type.rctype f fd →
+  wf_field_value CT h o.rt_type.rqtype v fd → Ext h (update_field h i f v) → wf_heap CT (update_field h i f v)
+heap_write {CT} {h} {i} {f} {o} {fd} {v} wh obj (FL_Found {fs} cf found) val ext j dom =
+  let old = rw (update_field_length h i f v) at dom in
+  let new = set_fields_map o (update f v o.fields_map) in
+  let hit : runtime_getObj (update_field h i f v) i ≡ some new = rw obj (update_same i new h (runtime_getObj_dom i o h obj)) in
+  elim (ℕ_discrete i j) [
+    yes eq ↦
+      let w = wh i (runtime_getObj_dom i o h obj) in
+      let z = rw obj at w in
+      let same = collect_fields_deterministic_rel cf z.2 in
+      let a : gget z.1 f ≡ some fd = rw (← same) found in
+      let vs = Forall2_update (wf_field_value CT h o.rt_type.rqtype) f v z.4 (gget_dom z.1 f fd a)
+        (λ b p. let e : b ≡ fd = cc in rw e val) in
+      rw (← eq, hit) (z.0, z.1, z.2, rw (update_length f v o.fields_map) z.3, fields_lift CT o.rt_type.rqtype ext vs)
+    | no neq ↦
+      let u = gget_Some h j old in
+      obj_lift ext (wh j old) u.1 (rw (obj, update_diff i j new h neq) u.1) ]
+write_ok : (m : Bool) {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {x f y i : Loc} {t u : qualified_type} {fd : field_def} {o : Obj} {v : value} →
+  wf_r_config CT Γ r h → static_getType Γ x ≡ some t → static_getType Γ y ≡ some u →
+  FieldLookup CT t.sctype f fd → qualified_type_subtype CT u (Build_qualified_type (field_view m t.sqtype fd.ftype.mutability) fd.ftype.f_base_type) →
+  runtime_getVal r x ≡ some (Iot i) → runtime_getObj h i ≡ some o → runtime_getVal r y ≡ some v →
+  Ext h (update_field h i f v) → wf_r_config CT Γ r (update_field h i f v)
+write_ok m {CT} {Γ} {r} {h} {x} {f} {y} {i} {t} {u} {fd} {o} {v} w gx gy look sub rx obj vy ext =
+  let a = extract_receiver_from_wf_config w in
+  let p = corr a.2 a.4 w gx rx in
+  let recvt = rw obj at p in
+  let typed = call_value m CT h o.rt_type.rqtype a.1 t u (raw_field fd) v recvt.1 (corr a.2 a.4 w gy vy)
+    (rw (← field_eq m t fd) sub) in
+  config_lift w (heap_write {v = v} w.1 obj (field_inheritance_subtyping recvt.0 look)
+    (to_field CT h o.rt_type.rqtype v fd typed) ext) ext
+
+pub preservation_fldwrite_ok : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r r' : r_env} {h h' : heap} {x f y : Loc} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt (SFldWrite x f y) Δ → eval_stmt CT r h (SFldWrite x f y) OK r' h' → wf_r_config CT Δ r' h'
+preservation_fldwrite_ok {r = r} {x = x} {y = y} w (ST_FldWrite_abstract_state g gx gy th look aa sub ok) (SBS_FldWrite rx obj get ass vy can) =
+  write_ok false w gx gy look sub rx obj vy (eval_ext (SBS_FldWrite {r = r} {x = x} {y = y} rx obj get ass vy can))
+preservation_fldwrite_ok {r = r} {x = x} {y = y} w (ST_FldWrite_concrete_state g gx gy th look aa sub ok) (SBS_FldWrite rx obj get ass vy can) =
+  write_ok false w gx gy look sub rx obj vy (eval_ext (SBS_FldWrite {r = r} {x = x} {y = y} rx obj get ass vy can))
+preservation_fldwrite_ok {r = r} {x = x} {y = y} w (ST_FldWrite_readonly_state g gx gy th look aa sub ok) (SBS_FldWrite rx obj get ass vy can) =
+  write_ok true w gx gy look sub rx obj vy (eval_ext (SBS_FldWrite {r = r} {x = x} {y = y} rx obj get ass vy can))
+preservation_fldwrite_ok {r = r} {x = x} {y = y} w (ST_FldWrite_transitive_state g gx gy th look aa sub ok) (SBS_FldWrite rx obj get ass vy can) =
+  write_ok true w gx gy look sub rx obj vy (eval_ext (SBS_FldWrite {r = r} {x = x} {y = y} rx obj get ass vy can))
+
+pub preservation_fldwrite_ok_abstract_state : {CT : class_table} {Γ Δ : s_env} {r : r_env} {h h' : heap} {x f y : Loc} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ AbstractState (SFldWrite x f y) Δ → eval_stmt CT r h (SFldWrite x f y) OK r h' → wf_r_config CT Δ r h'
+preservation_fldwrite_ok_abstract_state w ty ev = preservation_fldwrite_ok w ty ev
+
+pub preservation_fldwrite_ok_readonly_state : {CT : class_table} {Γ Δ : s_env} {r : r_env} {h h' : heap} {x f y : Loc} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ ReadonlyState (SFldWrite x f y) Δ → eval_stmt CT r h (SFldWrite x f y) OK r h' → wf_r_config CT Δ r h'
+preservation_fldwrite_ok_readonly_state w ty ev = preservation_fldwrite_ok w ty ev

@@ -4,7 +4,7 @@ The earlier Linux run had 347 declarations accepted, zero rejected and zero hole
 
 All 20 named lemmas in Bigstep.v have checked counterparts. This includes expression and statement determinism, expression preservation, argument-list correspondence, and preservation of the runtime type of existing objects. The reachable relation and basic domain lemmas are in Bigstep.antt.
 
-Safety.antt proves well_typed_field_write_no_mutation_exp for all four scopes. The recursion for no_mutation_given_preservation_and_frames explicitly takes two premises. Preservation CT needs preservation_pico. CallFrame CT needs the body typing and frame well-formedness part of typed_call_target. Calls.typed_call_has_wf_callee_frame supplies CallFrame CT. The remaining premise of Calls.no_mutation_given_preservation is Preservation CT. Whole-program mutation safety and the four state-preservation theorems remain open here.
+Safety.antt proves well_typed_field_write_no_mutation_exp for all four scopes. The recursion for no_mutation_given_preservation_and_frames explicitly takes two premises. Preservation CT needs preservation_pico. CallFrame CT needs the body typing and frame well-formedness part of typed_call_target. Calls.typed_call_has_wf_callee_frame supplies CallFrame CT. Preservation.antt supplies the successful-statement proof and verifies well_typed_no_mutation_exp. The four state-preservation theorems remain open.
 
 ## Dispatch and target selection
 
@@ -12,7 +12,7 @@ Typing.antt and Dispatch.antt together cover all 49 named Typing.v lemmas. Dispa
 
 Targets.antt derives runtime signature refinement and scope equality, verifies the selected body has a typing derivation and proves typed_safe_call_runtime_no_mutable_roots. Calls.static_frame checks the values against the statically selected signature. Frames.refinement_preserves_callee_frame transfers that configuration to the dynamic signature. Calls.typed_call_target pairs it with the declaration and body typing.
 
-The current macOS native check covers 379 declarations with zero holes, including Override, Frames and Calls. Those three modules still need a Linux dual-kernel run.
+The current macOS native check covers 442 declarations with zero holes, including Override, Frames and Calls. All modules added since the Linux run still need a Linux dual-kernel run.
 
 ## Named theorem inventory
 
@@ -37,8 +37,8 @@ The following counts compare source names with public declarations. They do not 
 - PotentialCapabilityPrivate.v — 0/23 matching names
 - PotentialCapabilityRDMPop.v — 0/37 matching names
 - PotentialCapabilityResume.v — 0/1 matching names
-- Preservation.v — 5/6 matching names
-- Properties.v — 11/57 matching names
+- Preservation.v — 6/6 matching names
+- Properties.v — 32/57 matching names
 - ProtectedFieldPreservation.v — 0/4 matching names
 - ProtectionHistory.v — 0/27 matching names
 - Reachability.v — 3/16 matching names
@@ -50,5 +50,5 @@ The following counts compare source names with public declarations. They do not 
 - TransitiveStatePreservation.v — 0/3 matching names
 - Typing.v — 49/49 matching names
 - ViewpointAdaptation.v — 1/1 matching names
-- WFNOMutationEXP.v — 1/2 matching names
+- WFNOMutationEXP.v — 2/2 matching names
 - WatchedFrames.v — 0/4 matching names

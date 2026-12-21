@@ -1,0 +1,156 @@
+from Prim.Native.Nat use zero, ◌<◌
+from native.List use length
+from native.Decide use ℕ_discrete
+from std.List use List, [], ◌∷◌, ◌++◌, map
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl, subst, sym
+from std.Bool use true, false
+from pico.Bigstep use get_this_var_mapping, r_muttype, r_type, vpa_mutability_runtime_bound_agree, wf_rtypeuse, context_ok, qualifier_typable_context, wf_field_value, wf_heap, typed_at, typed_value, wf_r_config, OK, eval_stmt, SBS_New, Forall2_length, get_this_var_mapping_runtime_getVal, runtime_lookup_list_preserves_typing
+from pico.Calls use call_value, compose_values
+from pico.Extension use Ext, config_lift, fields_lift, obj_lift
+from pico.Helpers use runtime_getObj_dom, gget_Some, gget_last, gget_last2, Forall_nil, Forall2, Forall2_nil, Forall2_cons, Forall_nth_error, find_class_Some
+from pico.Locals use snoc_length, value_sub, config_assign
+from pico.Override use adapt_agree, wf_r_typable_override_parameter
+from pico.Subtyping use base_refl, qualified_type_subtype
+from pico.Syntax use q_f, Mut_f, Imm_f, RDM_f, RO_f, q_c, Mut_c, Imm_c, RDM_c, qualified_type, Build_qualified_type, s_env, SNew, field_def, constructor_sig, constructor_def, method_scope, class_def, class_table, q_r, Mut_r, Imm_r, runtime_type, Loc, value, Null_a, Iot, r_env, Obj, heap
+from pico.Typing use CollectFields, constructor_def_lookup, constructor_sig_lookup, qf2q, qc2q, vpa_mutability_constructor_param, stmt_typing, S_New, wf_constructor, wf_class, WFObjectDef, WFOtherDef, wf_class_table, collect_fields_deterministic_rel, find_class_cname_consistent, constructor_sig_lookup_dom
+from pico.ViewpointAdaptation use vpa_mutability_qq_abstract_state, vpa_mutability_tt_abstract_state, vpa_mutability_bound, vpa_mutability_constructor_fld, vpa_mutability_runtime, vpa_mutability_object_creation
+from pico.Writes use raw_field, to_field
+
+class_ctor : {CT : class_table} {d : class_def} → wf_class CT d →
+  wf_constructor CT d.signature.cname d.body.constructor.csignature
+class_ctor (WFOtherDef p e l w) = w.0.0
+class_ctor (WFObjectDef p b f m eq w a n) =
+  let empty = w.1.1.1.0 in
+  rw eq (sym w.1.1.0, rw empty (Forall_nil, ([], (w.1.1.1.1, (refl, Forall2_nil)))))
+
+pub constructor_lookup_wf : {CT : class_table} {c : Loc} {cs : constructor_sig} →
+  wf_class_table CT → c < length CT → constructor_sig_lookup CT c ≡ some cs → wf_constructor CT c cs
+constructor_lookup_wf {CT} {c} {cs} w dom sig =
+  let d = find_class_Some CT c dom in
+  let z = rw d.1 at sig in
+  let eq : d.0.body.constructor.csignature ≡ cs = cc in
+  let a = class_ctor (Forall_nth_error (wf_class CT) c d.0 w.0 d.1) in
+  subst (λ j. wf_constructor CT j cs) (find_class_cname_consistent CT c d.0 w d.1) (rw (← eq) a)
+
+pub constructor_params_field_count : {CT : class_table} {c : Loc} {ctor : constructor_def} {cs : constructor_sig} {fs : List field_def} →
+  wf_class_table CT → c < length CT → constructor_def_lookup CT c ≡ some ctor → cs ≡ ctor.csignature →
+  CollectFields CT c fs → length cs.cparams ≡ length fs
+constructor_params_field_count {CT} {c} {ctor} w dom get eq cf =
+  let sig : constructor_sig_lookup CT c ≡ some ctor.csignature = rw get refl in
+  let a = (constructor_lookup_wf w dom sig).1.1 in
+  rw (eq, collect_fields_deterministic_rel cf a.1.0) a.1.1.0
+
+created : (k : q_r) (b : q_c) → qualifier_typable_context (vpa_mutability_object_creation k b) (qc2q b) k
+unfolding vpa_mutability_object_creation vpa_mutability_runtime
+created Mut_r Mut_c = tt
+created Mut_r Imm_c = tt
+created Mut_r RDM_c = tt
+created Imm_r Mut_c = tt
+created Imm_r Imm_c = tt
+created Imm_r RDM_c = tt
+
+compatible : (k : q_r) (b d : q_c) → vpa_mutability_bound (qc2q b) d ≡ qc2q b →
+  vpa_mutability_runtime_bound_agree (vpa_mutability_object_creation k b) d ≡ true
+unfolding vpa_mutability_object_creation vpa_mutability_bound
+compatible Mut_r Mut_c Mut_c eq = refl
+compatible Mut_r Mut_c Imm_c eq = absurd cc
+compatible Mut_r Mut_c RDM_c eq = refl
+compatible Mut_r Imm_c Mut_c eq = absurd cc
+compatible Mut_r Imm_c Imm_c eq = refl
+compatible Mut_r Imm_c RDM_c eq = refl
+compatible Mut_r RDM_c Mut_c eq = absurd cc
+compatible Mut_r RDM_c Imm_c eq = absurd cc
+compatible Mut_r RDM_c RDM_c eq = refl
+compatible Imm_r Mut_c Mut_c eq = refl
+compatible Imm_r Mut_c Imm_c eq = absurd cc
+compatible Imm_r Mut_c RDM_c eq = refl
+compatible Imm_r Imm_c Mut_c eq = absurd cc
+compatible Imm_r Imm_c Imm_c eq = refl
+compatible Imm_r Imm_c RDM_c eq = refl
+compatible Imm_r RDM_c Mut_c eq = absurd cc
+compatible Imm_r RDM_c Imm_c eq = absurd cc
+compatible Imm_r RDM_c RDM_c eq = refl
+
+ctor_fields : (b : q_c) (f : q_f) → vpa_mutability_constructor_fld b f ≡ vpa_mutability_qq_abstract_state (qc2q b) (qf2q f)
+unfolding vpa_mutability_constructor_fld vpa_mutability_qq_abstract_state
+ctor_fields Mut_c Mut_f = refl
+ctor_fields Mut_c Imm_f = refl
+ctor_fields Mut_c RO_f = refl
+ctor_fields Mut_c RDM_f = refl
+ctor_fields Imm_c Mut_f = refl
+ctor_fields Imm_c Imm_f = refl
+ctor_fields Imm_c RO_f = refl
+ctor_fields Imm_c RDM_f = refl
+ctor_fields RDM_c Mut_f = refl
+ctor_fields RDM_c Imm_f = refl
+ctor_fields RDM_c RO_f = refl
+ctor_fields RDM_c RDM_f = refl
+
+abbrev init_rel : class_table → q_c → qualified_type → field_def → Type 0
+init_rel CT b p fd = qualified_type_subtype CT (vpa_mutability_constructor_param b p)
+  (Build_qualified_type (vpa_mutability_constructor_fld b fd.ftype.mutability) fd.ftype.f_base_type)
+
+init_one : (CT : class_table) (h : heap) (k : q_r) (b : q_c) (v : value) (p : qualified_type) (fd : field_def) →
+  vpa_mutability_runtime_bound_agree k b ≡ true → typed_value CT h p k v → init_rel CT b p fd → wf_field_value CT h k v fd
+init_one CT h k b Null_a p fd ok val sub = tt
+init_one CT h k b (Iot i) p fd ok val sub =
+  let u = wf_r_typable_override_parameter {h = h} {i = i} {p = p} {k = k} {b = b} ok val sub in
+  to_field CT h k (Iot i) fd (step (r_type h i) u)
+  where
+    step : (z : Option runtime_type) →
+      typed_at CT (Build_qualified_type (vpa_mutability_constructor_fld b fd.ftype.mutability) fd.ftype.f_base_type) k z →
+      typed_at CT (raw_field fd) k z
+    step none bad = absurd bad
+    step (some rt) a =
+      let eq = ctor_fields b fd.ftype.mutability in
+      let q1 = a.1 in
+      (a.0, subst (context_ok rt.rqtype) (adapt_agree k b (qf2q fd.ftype.mutability) ok) (rw eq at q1))
+arguments : (CT : class_table) (h : heap) (k : q_r) (b : q_c) (ps : s_env) {vs : List value} {ts : s_env} →
+  Forall2 (λ v t. typed_value CT h t k v) vs ts →
+  Forall2 (qualified_type_subtype CT) ts (map (vpa_mutability_constructor_param b) ps) →
+  Forall2 (λ v p. typed_value CT h p (vpa_mutability_object_creation k b) v) vs ps
+unfolding vpa_mutability_tt_abstract_state
+arguments CT h k b [] Forall2_nil Forall2_nil = Forall2_nil
+arguments CT h k b [] (Forall2_cons a b1) bad = elim bad [ ]
+arguments CT h k b (p ∷ ps) Forall2_nil bad = elim bad [ ]
+arguments CT h k b (p ∷ ps) (Forall2_cons {x} {y} val vals) (Forall2_cons sub subs) =
+  Forall2_cons (call_value false CT h (vpa_mutability_object_creation k b) k (Build_qualified_type (qc2q b) zero) y p x
+    (created k b) val sub) (arguments CT h k b ps vals subs)
+
+append_heap : {CT : class_table} {h : heap} (o : Obj) {fs : List field_def} →
+  wf_heap CT h → wf_rtypeuse CT o.rt_type.rqtype o.rt_type.rctype → CollectFields CT o.rt_type.rctype fs →
+  Forall2 (wf_field_value CT h o.rt_type.rqtype) o.fields_map fs →
+  Ext h (h ++ (o ∷ [])) → wf_heap CT (h ++ (o ∷ []))
+append_heap {CT} {h} o {fs} wh use1 cf vals ext i dom =
+  let d = rw (snoc_length h o) at dom in
+  elim (ℕ_discrete i (length h)) [
+    yes eq ↦ rw (eq, gget_last h o) (use1, fs, cf, Forall2_length vals, fields_lift CT o.rt_type.rqtype ext vals)
+    | no ne ↦ let u = gget_Some h i omega in
+      obj_lift ext (wh i omega) u.1 (rw (gget_last2 h o i omega) u.1) ]
+
+pub preservation_new_ok : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {x c : Loc} {b : q_c} {ys : List Loc} {r' : r_env} {h' : heap} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt (SNew x b c ys) Δ → eval_stmt CT r h (SNew x b c ys) OK r' h' →
+  wf_r_config CT Δ r' h'
+preservation_new_ok {CT} {Γ} {r = r} {h = h} {x = x} {c = c} {b = b} {ys = ys}
+  w (S_New {ats} {cs} g get st th sig ne eq sub result) (SBS_New {i} {ctx} {vs} this rt mu) =
+  let z = w.2.1 in
+  let same : z.0 ≡ i = cc (this, get_this_var_mapping_runtime_getVal r z.0 z.1) in
+  let addr : get_this_var_mapping r.vars ≡ some i = rw (← same) z.1 in
+  let dom = constructor_sig_lookup_dom CT c cs sig in
+  let ctor = constructor_lookup_wf w.0 dom sig in
+  let a = ctor.1.1 in
+  let k = vpa_mutability_object_creation ctx b in
+  let ok = compatible ctx b cs.cqualifier eq in
+  let vals = runtime_lookup_list_preserves_typing CT Γ r h ys vs ats i ctx addr mu w st rt in
+  let args = arguments CT h ctx b cs.cparams vals sub in
+  let fields = compose_values (λ v p. typed_value CT h p k v) (init_rel CT cs.cqualifier) (wf_field_value CT h k)
+    (λ v p fd. init_one CT h k cs.cqualifier v p fd ok) args a.1.1.1 in
+  let o : Obj = record { rt_type = record { rqtype = k; rctype = c }; fields_map = vs } in
+  let ext : Ext h (h ++ (o ∷ [])) = λ j u p. (u, rw (gget_last2 h o j (runtime_getObj_dom j u h p)) p, refl) in
+  let use1 : wf_rtypeuse CT k c = rw ctor.0 (dom, ok) in
+  let wh = append_heap o w.1 use1 a.1.0 fields ext in
+  let mu1 : r_muttype (h ++ (o ∷ [])) i ≡ some ctx = rw (gget_last2 h o i (rw (← same) z.2)) mu in
+  config_assign (Iot (length h)) (config_lift w wh ext) ne get addr mu1
+    (value_sub CT (h ++ (o ∷ [])) ctx (Iot (length h)) wh (rw (gget_last h o) (base_refl dom, created ctx b)) result)

@@ -316,3 +316,19 @@ successful statement preservation to type the second statement.
 check-ports.py measures Override, Frames and Calls independently including
 imports. Top-level abbreviations count as definitions. Local clauses inside
 a proof count toward its lines. Only the native macOS kernel was run here.
+
+### AnTT statement preservation
+
+Preservation.preservation_pico recurses on successful big-step evaluations.
+The call case uses the method body's subderivation twice, once to preserve
+the callee configuration and once to transport runtime types back to the
+caller. The receiver address follows by induction on typed evaluations.
+The proof of well_typed_no_mutation_exp now supplies both premises of the
+earlier Safety recursion. Neither result assumes a separate call stack.
+
+Writes generalizes the output environment index before pattern matching.
+Matching two identical indices directly would require axiom K in AnTT.
+The Rocq instance follows by using the input environment as the output.
+Allocation checks constructor arguments using the abstract call table,
+then uses class-bound agreement to interpret the declared field types.
+The benchmark includes each module's imports and excludes tool installation.

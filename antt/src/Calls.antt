@@ -19,12 +19,12 @@ abbrev pub view : Bool → qualified_type → qualified_type → qualified_type
 view false = vpa_mutability_tt_abstract_state
 view true = vpa_mutability_tt_readonly_state
 
-abbrev viewQ : Bool → q → q → q
+abbrev pub viewQ : Bool → q → q → q
 viewQ false = vpa_mutability_qq_abstract_state
 viewQ true = vpa_mutability_qq_readonly_state
 
 -- An argument is either inaccessible, context independent, or relative to the receiver.
-view_cases : (m : Bool) (p z : q) → (viewQ m p z ≡ Lost) ⊎
+pub view_cases : (m : Bool) (p z : q) → (viewQ m p z ≡ Lost) ⊎
   (((viewQ m p z ≡ z) × (z ≢ RDM)) ⊎ ((viewQ m p z ≡ p) × ((z ≡ RDM) × (p ≢ RO))))
 unfolding vpa_mutability_qq_abstract_state vpa_mutability_qq_readonly_state
 view_cases false Mut Mut = inr (inl (refl, λ e. absurd cc))
@@ -100,7 +100,7 @@ view_cases true RDM Lost = inl refl
 view_cases true RDM Bot = inr (inl (refl, λ e. absurd cc))
 view_cases true RDM RDM = inr (inr (refl, (refl, λ e. absurd cc)))
 
-independent : (v k w : q_r) (z : q) → z ≢ RDM → qualifier_typable_context v z w → qualifier_typable_context v z k
+pub independent : (v k w : q_r) (z : q) → z ≢ RDM → qualifier_typable_context v z w → qualifier_typable_context v z k
 unfolding vpa_mutability_runtime
 independent v Mut_r Mut_r Mut n h = h
 independent v Mut_r Mut_r Imm n h = h
@@ -189,18 +189,18 @@ call_at false CT k w t a z (some rt) recv val sub =
 call_at true CT k w t a z (some rt) recv val sub =
   (base_trans val.0 (qualified_type_subtype_base_subtype sub),
    call_qual true rt.rqtype k w t.sqtype a.sqtype z.sqtype recv val.1 (qualified_type_subtype_q_subtype sub))
-call_value : (m : Bool) (CT : class_table) (h : heap) (k w : q_r) (t a z : qualified_type) (v : value) →
+pub call_value : (m : Bool) (CT : class_table) (h : heap) (k w : q_r) (t a z : qualified_type) (v : value) →
   qualifier_typable_context k t.sqtype w → typed_value CT h a w v → qualified_type_subtype CT a (view m t z) →
   typed_value CT h z k v
 call_value m CT h k w t a z Null_a recv val sub = tt
 call_value m CT h k w t a z (Iot i) recv val sub = call_at m CT k w t a z (r_type h i) recv val sub
 
-compose : {A B C : Type 0} (P : A → B → Type 0) (Q : B → C → Type 0) (R : A → C → Type 0) →
+pub compose_values : {A B C : Type 0} (P : A → B → Type 0) (Q : B → C → Type 0) (R : A → C → Type 0) →
   ((a : A) (b : B) (c : C) → P a b → Q b c → R a c) →
   {xs : List A} {ys : List B} {zs : List C} → Forall2 P xs ys → Forall2 Q ys zs → Forall2 R xs zs
-compose P Q R f Forall2_nil Forall2_nil = Forall2_nil
-compose P Q R f (Forall2_cons {x} {y} a as1) (Forall2_cons {y = z} b bs) =
-  Forall2_cons (f x y z a b) (compose P Q R f as1 bs)
+compose_values P Q R f Forall2_nil Forall2_nil = Forall2_nil
+compose_values P Q R f (Forall2_cons {x} {y} a as1) (Forall2_cons {y = z} b bs) =
+  Forall2_cons (f x y z a b) (compose_values P Q R f as1 bs)
 
 self : (k : q_r) → qualifier_typable_context k RDM k
 unfolding vpa_mutability_runtime
@@ -238,7 +238,7 @@ static_frame mode {CT} {Γ} {r} {h} {y} {m} {zs} {vs} {i} {c} {d} {t} {ts} w val
   let wr : wf_renv CT (frame i vs) h =
     (omega, (i, refl, runtime_getObj_dom i o.0 h o.1), Forall_cons (rw o.1 tt) live) in
   let actual = runtime_lookup_list_preserves_typing CT Γ r h zs vs ts z.0 z.1 z.2 z.4 w args rt in
-  let params = compose (λ v a. typed_value CT h a z.1 v) (λ a T. qualified_type_subtype CT a (view mode t T))
+  let params = compose_values (λ v a. typed_value CT h a z.1 v) (λ a T. qualified_type_subtype CT a (view mode t T))
     (λ v T. typed_value CT h T k v) (λ v a T. call_value mode CT h k z.1 t a T v recv.1) actual sub in
   let first : typed_at CT d.msignature.mreceiver k (some o.0.rt_type) =
     elim rc [ inl s ↦ call_at mode CT k z.1 t t d.msignature.mreceiver (some o.0.rt_type) recv.1 recv s

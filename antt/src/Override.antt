@@ -9,7 +9,7 @@ from std.Bool use true
 
 -- When the receiver satisfies the declaring class bound, adapting to
 -- that bound first leaves the runtime viewpoint unchanged.
-adapt_agree : (k : q_r) (b : q_c) (u : q) → vpa_mutability_runtime_bound_agree k b ≡ true →
+pub adapt_agree : (k : q_r) (b : q_c) (u : q) → vpa_mutability_runtime_bound_agree k b ≡ true →
   vpa_mutability_runtime k (vpa_mutability_qq_abstract_state (qc2q b) u) ≡ vpa_mutability_runtime k u
 unfolding vpa_mutability_runtime vpa_mutability_qq_abstract_state
 adapt_agree Mut_r Imm_c u bad = absurd cc

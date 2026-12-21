@@ -1,0 +1,76 @@
+from Prim.Native.Nat use zero
+from std.List use List, ◌∷◌
+from std.Option use some
+from std.Path use ◌≡◌, refl
+from std.Logic use ◌≢◌
+from std.Bool use Bool, true, false
+from pico.Allocation use preservation_new_ok
+from pico.Bigstep use r_muttype, r_basetype, wf_r_config, OK, MUTATIONEXP, frame, put, eval_stmt, SBS_Skip, SBS_Local, SBS_Assign, SBS_FldWrite, SBS_New, SBS_Call, SBS_Seq, corr
+from pico.Calls use view, typed_call_target, no_mutation_given_preservation
+from pico.Dispatch use method_lookup_in_wellformed_inherited
+from pico.Extension use eval_ext, config_lift, eval_stmt_preserves_receiver_addr_typed
+from pico.Helpers use runtime_getVal, static_getType
+from pico.Locals use preservation_skip, preservation_local_ok, value_sub, config_assign, preservation_varass_ok
+from pico.Returns use returned
+from pico.Safety use extract_receiver_from_wf_config
+from pico.Subtyping use base_subtype, qualified_type_subtype, base_subtype_domain
+from pico.Syntax use qualified_type, s_env, stmt, method_scope, method_def, class_table, Loc, value, Iot, r_env, heap
+from pico.Targets use base_object, runtime_value_base_subtype, runtime_call_signature_refines
+from pico.Typing use FindMethodWithName, stmt_typing, ST_Call, ST_Call_readonly_state, ST_Seq, wf_method_receiver_class
+from pico.Writes use preservation_fldwrite_ok
+
+-- The body may change fields and allocate. Its typing derivation fixes the
+-- return variable and its evaluation fixes the receiver's runtime type.
+resume : (mode : Bool) {CT : class_table} {Γ : s_env} {r out : r_env} {h h' : heap}
+  {x m y i c : Loc} {vs : List value} {d stat : method_def} {v : value} {t u : qualified_type} →
+  wf_r_config CT Γ r h → static_getType Γ x ≡ some u → static_getType Γ y ≡ some t →
+  FindMethodWithName CT t.sctype m stat → x ≢ zero →
+  qualified_type_subtype CT (view mode t stat.msignature.mret) u →
+  runtime_getVal r y ≡ some (Iot i) → r_basetype h i ≡ some c → FindMethodWithName CT c m d →
+  eval_stmt CT (frame i vs) h d.mbody.mbody_stmt OK out h' → runtime_getVal out d.mbody.mreturn ≡ some v →
+  ((post : s_env) → stmt_typing CT (d.msignature.mreceiver ∷ d.msignature.mparams) d.msignature.mscope d.mbody.mbody_stmt post →
+    wf_r_config CT post out h') → wf_r_config CT Γ (put r x v) h'
+resume mode {CT} {Γ} {r} {out} {h} {h'} {x} {m} {y} {i} {c} {vs} {d} {stat} {v} {t} {u}
+  w gx gy find ne sub val base dyn body ret ih =
+  let dom = (base_subtype_domain (runtime_value_base_subtype w gy val base)).0 in
+  let decl = method_lookup_in_wellformed_inherited w.0 dom dyn in
+  let bc : base_subtype CT c d.msignature.mreceiver.sctype = rw (wf_method_receiver_class CT decl.0 d decl.5) decl.2 in
+  let wf = decl.5.1 in
+  let ty = wf.1.1.0 in
+  let cfg = ih wf.0 ty in
+  let o = base_object h i c base in
+  let ext = eval_ext body in
+  let obj = ext i o.0 o.1 in
+  let k = o.0.rt_type.rqtype in
+  let mu : r_muttype h' i ≡ some k = rw (obj.1, obj.2) refl in
+  let base1 : r_basetype h' i ≡ some c = rw (obj.1, obj.2, o.2) refl in
+  let addr = eval_stmt_preserves_receiver_addr_typed {i = i} ty body refl in
+  let res = value_sub CT h' k v cfg.1 (corr addr mu cfg wf.1.1.1.1.0 ret) wf.1.1.1.1.1.0 in
+  let caller = config_lift w cfg.1 ext in
+  let z = extract_receiver_from_wf_config caller in
+  let ref = runtime_call_signature_refines w gy val base dyn find in
+  config_assign v caller ne gx z.2 z.4
+    (returned mode CT h' i c k z.1 t u v w.0 cfg.1 base1 mu (corr z.2 z.4 caller gy val) ref bc res sub)
+
+pub preservation_pico : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' → wf_r_config CT Δ r' h'
+preservation_pico w ty SBS_Skip = preservation_skip ty w
+preservation_pico w ty (SBS_Local n) = preservation_local_ok w ty (SBS_Local n)
+preservation_pico w ty (SBS_Assign old ev) = preservation_varass_ok w ty (SBS_Assign old ev)
+preservation_pico w ty (SBS_FldWrite rx obj get ass vy can) =
+  preservation_fldwrite_ok w ty (SBS_FldWrite rx obj get ass vy can)
+preservation_pico w ty (SBS_New this args mu) = preservation_new_ok w ty (SBS_New this args mu)
+preservation_pico w (ST_Seq g a1 b) (SBS_Seq p q1) = preservation_pico (preservation_pico w a1 p) b q1
+preservation_pico w (ST_Call g gx gy st th find ne sub rc args scope) (SBS_Call val base dyn rt body ret) =
+  let target = typed_call_target w (ST_Call g gx gy st th find ne sub rc args scope) val base dyn rt in
+  resume false w gx gy find ne sub val base dyn body ret (λ post ty. preservation_pico target.8 ty body)
+preservation_pico w (ST_Call_readonly_state g gx gy st th find ne na nc sub rc args a1 a2 scope) (SBS_Call val base dyn rt body ret) =
+  let target = typed_call_target w (ST_Call_readonly_state g gx gy st th find ne na nc sub rc args a1 a2 scope) val base dyn rt in
+  resume true w gx gy find ne sub val base dyn body ret (λ post ty. preservation_pico target.8 ty body)
+
+pub well_typed_no_mutation_exp : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt s Δ → eval_stmt CT r h s MUTATIONEXP r' h' → ⊥
+well_typed_no_mutation_exp {Γ = Γ} {Δ = Δ} {mt = mt} w ty ev =
+  no_mutation_given_preservation (λ g d m1 r1 r2 h1 h2 s1. preservation_pico) Γ Δ mt w ty ev

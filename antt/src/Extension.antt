@@ -1,0 +1,122 @@
+from Prim.Native.Nat use zero, ◌<◌, ◌≤◌, ◌-◌
+from native.List use length
+from native.Decide use ℕ_discrete
+from std.List use List
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl, sym
+from pico.Bigstep use get_this_var_mapping, get_this_var_mapping_app_null_last, r_muttype, r_type, wf_field_value, wf_obj, live, wf_heap, typed_at, typed_value, wf_r_config, OK, eval_stmt, SBS_Skip, SBS_Local, SBS_Assign, SBS_FldWrite, SBS_New, SBS_Call, SBS_Seq, corr, runtime_preserves_r_type_heap
+from pico.Helpers use runtime_getObj, runtime_getObj_dom, gget_Some, Forall, Forall_nil, Forall_cons, Forall2, Forall2_nil, Forall2_cons
+from pico.Locals use get_this_var_mapping_update_nonzero
+from pico.Syntax use qualified_type, s_env, stmt, field_def, method_scope, class_table, q_r, runtime_type, Loc, value, Null_a, Iot, r_env, Obj, heap
+from pico.Typing use stmt_typing, ST_VarAss, S_New, ST_Call, ST_Call_readonly_state, ST_Seq
+
+abbrev pub Ext : heap → heap → Type 0
+Ext h h' = (i : Loc) (o : Obj) → runtime_getObj h i ≡ some o →
+  (u : Obj) × (runtime_getObj h' i ≡ some u) × (u.rt_type ≡ o.rt_type)
+
+pub eval_ext : {CT : class_table} {r r' : r_env} {h h' : heap} {s : stmt} →
+  eval_stmt CT r h s OK r' h' → Ext h h'
+eval_ext ev i o get =
+  let z = runtime_preserves_r_type_heap i o.rt_type o.fields_map get ev in
+  (record { rt_type = o.rt_type; fields_map = z.0 }, z.1, refl)
+
+pub ext_dom : {h h' : heap} → Ext h h' → (i : Loc) → i < length h → i < length h'
+ext_dom {h} {h'} ext i dom =
+  let o = gget_Some h i dom in
+  let u = ext i o.0 o.1 in runtime_getObj_dom i u.0 h' u.1
+
+pub eval_stmt_preserves_heap_domain_simple : {CT : class_table} {r r' : r_env} {h h' : heap} {s : stmt} →
+  eval_stmt CT r h s OK r' h' → length h ≤ length h'
+eval_stmt_preserves_heap_domain_simple {h = h} {h' = h'} ev = step (ℕ_discrete (length h) zero)
+  where
+    step : Dec (length h ≡ zero) → length h ≤ length h'
+    step (yes eq) = omega
+    step (no ne) = let d = ext_dom (eval_ext ev) (length h - 1) omega in omega
+
+pub eval_stmt_preserves_r_type : {CT : class_table} {r r' : r_env} {h h' : heap} {s : stmt} {i : Loc} {t : runtime_type} →
+  eval_stmt CT r h s OK r' h' → r_type h i ≡ some t → i < length h → r_type h' i ≡ some t
+eval_stmt_preserves_r_type {h = h} {i = i} ev rt dom =
+  let o = gget_Some h i dom in
+  let u = eval_ext ev i o.0 o.1 in
+  rw (u.1, u.2) (rw o.1 at rt)
+
+pub eval_stmt_preserves_r_muttype : {CT : class_table} {r r' : r_env} {h h' : heap} {s : stmt} {i : Loc} {k : q_r} →
+  eval_stmt CT r h s OK r' h' → r_muttype h i ≡ some k → i < length h → r_muttype h' i ≡ some k
+eval_stmt_preserves_r_muttype {h = h} {i = i} ev mu dom =
+  let o = gget_Some h i dom in
+  let u = eval_ext ev i o.0 o.1 in
+  rw (u.1, u.2) (rw o.1 at mu)
+
+live_lift : {h h' : heap} → Ext h h' → (v : value) → live h v → live h' v
+live_lift ext Null_a p = tt
+live_lift {h} {h'} ext (Iot i) p = step (runtime_getObj h i) refl p
+  where
+    step : (z : Option Obj) → runtime_getObj h i ≡ z → elim z [ none ↦ ⊥ | some o ↦ Unit ] → live h' (Iot i)
+    step none eq bad = absurd bad
+    step (some o) eq ok = rw (ext i o eq).1 tt
+
+env_lift : {h h' : heap} {vs : List value} → Ext h h' → Forall (live h) vs → Forall (live h') vs
+env_lift ext Forall_nil = Forall_nil
+env_lift ext (Forall_cons {x} p ps) = Forall_cons (live_lift ext x p) (env_lift ext ps)
+
+pub value_lift : (CT : class_table) {h h' : heap} (k : q_r) (T : qualified_type) (v : value) →
+  Ext h h' → typed_value CT h T k v → typed_value CT h' T k v
+value_lift CT k T Null_a ext p = tt
+value_lift CT {h} {h'} k T (Iot i) ext p = step (runtime_getObj h i) refl p
+  where
+    step : (z : Option Obj) → runtime_getObj h i ≡ z →
+      typed_at CT T k (elim z [ none ↦ none | some o ↦ some o.rt_type ]) → typed_value CT h' T k (Iot i)
+    step none eq bad = absurd bad
+    step (some o) eq ok = let u = ext i o eq in rw (u.1, u.2) ok
+
+pub config_lift : {CT : class_table} {Γ : s_env} {r : r_env} {h h' : heap} →
+  wf_r_config CT Γ r h → wf_heap CT h' → Ext h h' → wf_r_config CT Γ r h'
+config_lift {CT} {Γ} {r} {h} {h'} w wh ext =
+  let z = w.2.1 in
+  (w.0, wh, (w.2.0, (z.0, z.1, ext_dom ext z.0 z.2), env_lift ext w.2.2), w.3, w.4,
+    λ l k addr mu j dom T get.
+      let same : l ≡ z.0 = cc (addr, z.1) in
+      let o = gget_Some h l (rw same z.2) in
+      let u = ext l o.0 o.1 in
+      let old : r_muttype h l ≡ some k = rw (o.1, ← u.2) (rw u.1 at mu) in
+      let v = gget_Some r.vars j (rw (← w.4) dom) in
+      rw v.1 (value_lift CT k T v.0 ext (corr addr old w get v.1)))
+pub field_lift : (CT : class_table) {h h' : heap} (k : q_r) (v : value) (fd : field_def) →
+  Ext h h' → wf_field_value CT h k v fd → wf_field_value CT h' k v fd
+field_lift CT k Null_a fd ext p = tt
+field_lift CT {h} {h'} k (Iot i) fd ext p = step (runtime_getObj h i) refl
+  where
+    step : (z : Option Obj) → runtime_getObj h i ≡ z → wf_field_value CT h' k (Iot i) fd
+    step none eq = absurd (rw eq at p)
+    step (some o) eq =
+      let a = rw eq at p in
+      let u = ext i o eq in
+      rw u.1 (a.0, rw u.2 a.1, a.2, a.3)
+
+pub fields_lift : (CT : class_table) {h h' : heap} (k : q_r) {vs : List value} {fs : List field_def} →
+  Ext h h' → Forall2 (wf_field_value CT h k) vs fs → Forall2 (wf_field_value CT h' k) vs fs
+fields_lift CT k ext Forall2_nil = Forall2_nil
+fields_lift CT k ext (Forall2_cons {x} {y} p ps) =
+  Forall2_cons (field_lift CT k x y ext p) (fields_lift CT k ext ps)
+
+pub obj_lift : {CT : class_table} {h h' : heap} {i : Loc} {o : Obj} → Ext h h' → wf_obj CT h i →
+  runtime_getObj h i ≡ some o → runtime_getObj h' i ≡ some o → wf_obj CT h' i
+obj_lift {CT} {o = o} ext w old new =
+  let a = rw old at w in rw new (a.0, a.1, a.2, a.3, fields_lift CT o.rt_type.rqtype ext a.4)
+pub address : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r r' : r_env} {h h' : heap} {s : stmt} →
+  stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' → get_this_var_mapping r.vars ≡ get_this_var_mapping r'.vars
+address ty SBS_Skip = refl
+address {r = r} ty (SBS_Local n) = sym (get_this_var_mapping_app_null_last r.vars)
+address {r = r} (ST_VarAss g e t n p q1) (SBS_Assign {x} {w} a b) = sym (get_this_var_mapping_update_nonzero r.vars x w n)
+address ty (SBS_FldWrite a b c d e f) = refl
+address {r = r} {h = h} (S_New g a b c d n e f j) (SBS_New {x} u v z) =
+  sym (get_this_var_mapping_update_nonzero r.vars x (Iot (length h)) n)
+address {r = r} (ST_Call g a b c d e n f j l z) (SBS_Call {x} {v} a1 b1 c1 d1 e1 f1) =
+  sym (get_this_var_mapping_update_nonzero r.vars x v n)
+address {r = r} (ST_Call_readonly_state g a b c d e n u v1 f j l z z1 z2) (SBS_Call {x} {v} a1 b1 c1 d1 e1 f1) =
+  sym (get_this_var_mapping_update_nonzero r.vars x v n)
+address (ST_Seq g a b) (SBS_Seq p q1) = rw (address a p) (address b q1)
+
+pub eval_stmt_preserves_receiver_addr_typed : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r r' : r_env} {h h' : heap} {s : stmt} {i : Loc} →
+  stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' → get_this_var_mapping r.vars ≡ some i → get_this_var_mapping r'.vars ≡ some i
+eval_stmt_preserves_receiver_addr_typed ty ev e = rw (← address ty ev) e

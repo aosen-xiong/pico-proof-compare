@@ -1,0 +1,92 @@
+from Prim.Native.Nat use zero, suc, ◌<◌
+from native.List use length
+from native.Decide use ℕ_discrete
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl, ap
+from std.Logic use ◌≢◌
+from pico.Bigstep use get_this_var_mapping, get_this_var_mapping_app_null_last, r_muttype, live, wf_heap, typed_at, typed_value, wf_r_config, OK, put, eval_stmt, SBS_Local, SBS_Assign, wf_r_typable_subtype, expr_eval_preservation
+from pico.Helpers use runtime_getObj, static_getType, update, update_same, update_diff, update_length, gget_dom, gget_last, gget_last2, Forall, Forall_nil, Forall_cons, Forall_update
+from pico.Safety use extract_receiver_from_wf_config
+from pico.Subtyping use gget, qualified_type_subtype
+from pico.Syntax use qualified_type, s_env, expr, SSkip, SLocal, SVarAss, method_scope, class_table, q_r, Loc, value, Null_a, Iot, r_env, Obj, heap
+from pico.Typing use wf_stypeuse, stmt_typing, ST_Skip, ST_Local, ST_VarAss
+
+pub get_this_var_mapping_update_nonzero : (vs : List value) (x : Loc) (v : value) → x ≢ zero →
+  get_this_var_mapping (update x v vs) ≡ get_this_var_mapping vs
+get_this_var_mapping_update_nonzero [] x v n = refl
+get_this_var_mapping_update_nonzero (u ∷ us) zero v n = absurd (n refl)
+get_this_var_mapping_update_nonzero (Null_a ∷ us) (suc j) v n = refl
+get_this_var_mapping_update_nonzero (Iot i ∷ us) (suc j) v n = refl
+
+pub snoc_length : {A : Type 0} (xs : List A) (v : A) → length (xs ++ (v ∷ [])) ≡ suc (length xs)
+snoc_length [] v = refl
+snoc_length (a ∷ xs) v = ap suc (snoc_length xs v)
+
+snoc_all : {A : Type 0} (P : A → Type 0) {xs : List A} (v : A) → Forall P xs → P v → Forall P (xs ++ (v ∷ []))
+snoc_all P v Forall_nil h = Forall_cons h Forall_nil
+snoc_all P v (Forall_cons a b) h = Forall_cons a (snoc_all P v b h)
+
+pub preservation_skip : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap} →
+  stmt_typing CT Γ mt SSkip Δ → wf_r_config CT Γ r h → wf_r_config CT Δ r h
+preservation_skip (ST_Skip g) w = w
+
+pub preservation_local_ok : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r r' : r_env} {h h' : heap} {T : qualified_type} {x : Loc} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt (SLocal T x) Δ → eval_stmt CT r h (SLocal T x) OK r' h' → wf_r_config CT Δ r' h'
+preservation_local_ok {CT} {Γ} {r = r} {h = h} {T = T} w (ST_Local g wt n eq s) (SBS_Local p) =
+  let a = w.2.1 in
+  let len = w.4 in
+  let pos = g.0 in
+  let addr = get_this_var_mapping_app_null_last r.vars in
+  rw eq (w.0, w.1, (rw (snoc_length r.vars Null_a) omega, (a.0, rw addr a.1, a.2), snoc_all (live h) Null_a w.2.2 tt),
+    (rw (snoc_length Γ T) omega, snoc_all (λ U. wf_stypeuse CT U.sqtype U.sctype) T g.1 wt),
+    rw (snoc_length Γ T, snoc_length r.vars Null_a, len) refl, check)
+  where
+    check : (l : Loc) (k : q_r) → get_this_var_mapping (r.vars ++ (Null_a ∷ [])) ≡ some l → r_muttype h l ≡ some k →
+      (j : Loc) → j < length (Γ ++ (T ∷ [])) → (U : qualified_type) → static_getType (Γ ++ (T ∷ [])) j ≡ some U →
+      elim (gget (r.vars ++ (Null_a ∷ [])) j) [ none ↦ ⊥ | some v ↦ typed_value CT h U k v ]
+    check l k e mu j dom U get =
+      let d = rw (snoc_length Γ T) at dom in
+      let len = w.4 in
+      elim (ℕ_discrete j (length Γ)) [
+        yes eqj ↦ rw (eqj, len, gget_last r.vars Null_a) tt
+        | no neq ↦ rw (gget_last2 r.vars Null_a j omega) (w.5 l k (rw (← get_this_var_mapping_app_null_last r.vars) e)
+          mu j omega U (rw (← gget_last2 Γ T j omega) get)) ]
+
+pub value_sub : (CT : class_table) (h : heap) (k : q_r) (v : value) {T U : qualified_type} →
+  wf_heap CT h → typed_value CT h T k v → qualified_type_subtype CT T U → typed_value CT h U k v
+value_sub CT h k Null_a wh val sub = tt
+value_sub CT h k (Iot i) wh val sub = wf_r_typable_subtype {i = i} {ctx = k} wh val sub
+
+pub typed_live : (CT : class_table) (h : heap) (k : q_r) (T : qualified_type) (v : value) → typed_value CT h T k v → live h v
+typed_live CT h k T Null_a val = tt
+typed_live CT h k T (Iot i) val = step (runtime_getObj h i) val
+  where
+    step : (z : Option Obj) → typed_at CT T k (elim z [ none ↦ none | some o ↦ some o.rt_type ]) →
+      elim z [ none ↦ ⊥ | some o ↦ Unit ]
+    step none bad = absurd bad
+    step (some o) ok = tt
+pub config_assign : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {x i : Loc} {T : qualified_type} {k : q_r} (v : value) →
+  wf_r_config CT Γ r h → x ≢ zero → static_getType Γ x ≡ some T →
+  get_this_var_mapping r.vars ≡ some i → r_muttype h i ≡ some k → typed_value CT h T k v →
+  wf_r_config CT Γ (put r x v) h
+config_assign {CT} {Γ} {r} {h} {x} {i} {T} {k} v w n get addr mu val =
+  let a = w.2.1 in
+  let d = gget_dom Γ x T get in
+  let len = w.4 in
+  let eq = get_this_var_mapping_update_nonzero r.vars x v n in
+  (w.0, w.1, (rw (update_length x v r.vars) w.2.0, (a.0, rw eq a.1, a.2),
+    Forall_update (live h) x v w.2.2 (typed_live CT h k T v val) omega), w.3, rw (update_length x v r.vars) len,
+    λ l ctx e m j dom U s.
+      let old : get_this_var_mapping r.vars ≡ some l = rw (← eq) e in
+      let same : i ≡ l = cc in
+      let ek : ctx ≡ k = cc in
+      elim (ℕ_discrete x j) [
+        yes hit ↦ let et : U ≡ T = cc in rw (← hit, update_same x v r.vars omega, ek, et) val
+        | no miss ↦ rw (update_diff x j v r.vars miss) (w.5 l ctx old m j dom U s) ])
+
+pub preservation_varass_ok : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r r' : r_env} {h h' : heap} {x : Loc} {e : expr} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt (SVarAss x e) Δ → eval_stmt CT r h (SVarAss x e) OK r' h' → wf_r_config CT Δ r' h'
+preservation_varass_ok {CT} {h = h} w (ST_VarAss g ty th n get sub) (SBS_Assign {w = v} old ev) =
+  let a = extract_receiver_from_wf_config w in
+  config_assign v w n get a.2 a.4 (value_sub CT h a.1 v w.1 (expr_eval_preservation a.2 a.4 w ty ev) sub)
