@@ -741,3 +741,7 @@ restore the caller via heap growth.
 F* carries the original field value through nested calls by induction on successful big-step derivations. The guard distinguishes immutable scope from field-specific protection.
 
 F* run_closed returns both closure and unchanged lookups for excluded old indices. Both projections hold on exceptional exits. Successful calls rebuild caller roots, while error exits retain the callee environment.
+
+F* uses the nested labels of the Isabelle proof. Call entry lifts old labels and reserves zero for fresh mutable allocations. Return projects zero to the receiver label and decrements old labels. The proof tracks unchanged fields for every old object outside the mutable label. Public statements retain reachability premises. This does not establish the two general Rocq history results.
+
+F* regression proofs construct indexed typing and well-formedness witnesses. The rejected receiver override follows by contradiction from the compatibility record. The shared coverage calculation now includes F*.

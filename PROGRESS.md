@@ -1,6 +1,6 @@
 # PICO progress
 
-Lean 4.37.0, Dafny 4.11.0, AnTT 3237c14, Agda 2.9.0 and Isabelle2026 each check all five requested milestones. The Rocq snapshot at
+Lean 4.37.0, Dafny 4.11.0, AnTT 3237c14, Agda 2.9.0, Isabelle2026 and F* 2026.12.20 each check all five requested milestones. The Rocq snapshot at
 228ea9f remains unchanged. Coverage is by mathematical statement, with
 the different readonly proof described in the [engineering log](benchmarks/engineering-notes.md).
 
@@ -12,7 +12,7 @@ the different readonly proof described in the [engineering log](benchmarks/engin
 | Type soundness | 8 | preservation_pico and well_typed_no_mutation_exp |
 | State preservation | 31 | Abstract, concrete, readonly and transitive state |
 | Additional checks | 27 | Execution confinement and 16 examples and regressions |
-| Total | 254 | Plus 78 Lean, 95 Dafny, 208 AnTT and 226 Agda auxiliary declarations |
+| Total | 254 | Plus 78 Lean, 95 Dafny, 208 AnTT, 226 Agda, 140 Isabelle and 38 F* auxiliary declarations |
 
 ## Coverage boundaries
 
@@ -21,9 +21,9 @@ Rocq files. The [import graph](spec/dependencies.dot) points from prerequisite
 to consumer. The [rendered graph](spec/dependencies-reduced.svg) omits
 transitively redundant edges.
 
-Lean, Dafny, AnTT and Agda each cover 18 of the 20 entries in the Rocq public manifest, including
+All six ports cover 18 of the 20 entries in the Rocq public manifest, including
 every top-level theorem listed in the Rocq README. Two public results about
-the reference proof machinery have no direct counterpart in these four ports.
+the reference proof machinery have no direct counterpart in these six ports.
 
 - PotentialCapability.successful_stmt_preserves_potential_history
 - ProtectedFieldPreservation.successful_stmt_preserves_protected_field
@@ -33,8 +33,8 @@ histories, frames and their supporting constructions, plus 26 tactic-library
 results. They are not claimed as translated. The alternative proofs in
 [FrameColors.lean](lean/Pico/FrameColors.lean),
 [FrameColors.dfy](dafny/FrameColors.dfy),
-[LabelProof.antt](antt/src/LabelProof.antt) and
-[LabelProof.agda](agda/LabelProof.agda) establish the state guarantees
+[LabelProof.antt](antt/src/LabelProof.antt),
+[LabelProof.agda](agda/LabelProof.agda), [LabelProof.thy](isabelle/LabelProof.thy) and [Pico.LabelProof.fst](fstar/Pico.LabelProof.fst) establish the state guarantees
 without adding runtime rules or premises. Cross-system correspondence is
 manually reviewed. No machine-checked equivalence between provers is claimed.
 
@@ -51,10 +51,12 @@ python3 benchmarks/check.py
 python3 benchmarks/measure-rocq.py
 python3 benchmarks/check-dafny.py
 python3 benchmarks/check-ports.py
+make isabelle-audit
+make fstar-audit
 python3 benchmarks/coverage.py
 ```
 
-The four measurement commands refresh [results.csv](benchmarks/results.csv).
+The measurement commands refresh [results.csv](benchmarks/results.csv).
 Rocq runs in a temporary copy. The Lean audit rejects unapproved axioms.
 The 212 concrete adaptation equations are reduced by both native kernels.
 
@@ -81,6 +83,8 @@ these two auxiliary invariants.
 Agda 2.9.0 checks all five phases in safe mode, including 254 mapped
 statements and 18 of the 20 public results. Run `make agda` and
 `python3 benchmarks/check-ports.py --agda-only` for a clean measurement
+make isabelle-audit
+make fstar-audit
 including the 212 adaptation equations and five additional reduction tests.
 
 AnTT at 3237c14 checks 677 declarations in 34 modules on macOS arm64
@@ -116,3 +120,7 @@ Phase 4 verifies preservation_pico and well_typed_no_mutation_exp with six suppo
 F* verified abstract and concrete state preservation with 215 mapped results and 14 public results. The fresh audit passed all 212 adaptation cases.
 
 F* verified all 17 mapped confinement statements and five readonly frame results. The fresh audit covers 237 results including 16 public statements.
+
+F* verified the six mapped readonly and transitive results, bringing coverage to 243 statements including 18 public results.
+
+The final F* audit includes 11 additional regression examples, 254 mapped results in total and all 212 adaptation equations. All six ports now share the same set of mapped statements.

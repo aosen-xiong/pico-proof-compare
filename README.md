@@ -10,7 +10,9 @@ This repository compares mechanizations of the same PICO calculus. Start with [q
 | agda | Agda | All five phases verified in safe mode with 254 mapped statements |
 | isabelle | Isabelle/HOL | All five phases verified with 254 mapped statements |
 | dafny | Dafny | See [progress](PROGRESS.md) |
-| fstar | F* | 237 mapped statements through confinement and readonly call frames |
+| fstar | F* | All five phases verified with 254 mapped statements |
+
+Run `make fstar` with F* 2026.12.20 and Z3 4.13.3, or `make fstar-audit` to refresh the per-module measurements. Both check 212 adaptation equations.
 
 Run `make isabelle` for the Isabelle theories or `make isabelle-audit` to include finite cases and measurements.
 

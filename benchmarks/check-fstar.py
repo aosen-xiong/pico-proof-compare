@@ -20,7 +20,7 @@ version = subprocess.check_output([exe, "--version"], text=True).splitlines()[0]
 solver = "4.13.3"
 opts = [exe, "--z3version", solver, "--cache_checked_modules"]
 sources = [Path("fstar", "Pico." + name + ".fst")
-           for name in ("Syntax", "ViewpointAdaptation", "Helpers", "Subtyping", "Lookup", "Typing", "Dispatch", "Refinement", "Runtime", "Bigstep", "Reachability", "Properties", "HeapChange", "CallFrame", "Soundness", "Writes", "Immutable", "Confinement", "ReadonlyFrame")]
+           for name in ("Syntax", "ViewpointAdaptation", "Helpers", "Subtyping", "Lookup", "Typing", "Dispatch", "Refinement", "Runtime", "Bigstep", "Reachability", "Properties", "HeapChange", "CallFrame", "Soundness", "Writes", "Immutable", "Confinement", "ReadonlyFrame", "Labels", "LabelHeap", "LabelCall", "LabelProof", "ReadonlyState", "Examples")]
 assert set(sources) == set(Path("fstar").glob("*.fst"))
 mapping = [r["fstar"] for r in csv.DictReader(open("spec/theorem-mapping.csv")) if r["fstar"]]
 assert len(mapping) == len(set(mapping))
