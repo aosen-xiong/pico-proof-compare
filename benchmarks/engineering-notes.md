@@ -480,3 +480,19 @@ cannot hit a final or receiver-dependent slot of an immutable object.
 A strict scope requires a mutable receiver. Scope subtyping preserves
 that restriction through dynamic dispatch. Abstract reachability then
 extends the one-object theorem to every protected location.
+
+### Agda readonly and transitive state
+
+Each nested method body uses a fresh label type `Maybe Label`. The proof
+lifts old labels with `just` and reserves `nothing` for the callee. On
+return it projects `nothing` to the receiver's label in the caller.
+Receiver-dependent arguments use the backwards parameter lemmas.
+The result case combines signature refinement with agreement on runtime
+bounds. All these witnesses belong to the induction on big-step evaluation.
+
+Initially every old location has label false and the active label is true.
+Under initial confinement the induction protects every eligible old field.
+The public theorems retain the original reachability and lookup premises.
+This proof leaves the evaluation rules unchanged and does not establish
+equivalence with Rocq's live histories. The two public lemmas quantified
+over arbitrary admissible histories remain unmapped.

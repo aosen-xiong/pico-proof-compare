@@ -44,15 +44,13 @@ for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Da
         targets = {r["agda"] for r in mappings}
         assert targets <= signatures, sorted(targets - signatures)
         assert len(targets) == len(names)
-        print(f"Agda covers {len(names)} results including {len(names & public)}/{len(public)} public results")
-        continue
     covered[system] = names
     auxiliary = sum(int(r["auxiliary"]) for r in rows)
     print(f"{system} covers {len(names)} results including {len(names & public)}/{len(public)} public results"
           f" and uses {auxiliary} auxiliary declarations")
     print("Public gaps", *sorted(public - names))
 common = set.intersection(*covered.values())
-print(f"{len(common)} shared reference statements in Lean, Dafny and AnTT")
+print(f"{len(common)} shared reference statements in Lean, Dafny, AnTT and Agda")
 for system, names in covered.items():
     for name in sorted(names - common):
         print(system, name)

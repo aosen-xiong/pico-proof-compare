@@ -19,3 +19,4 @@ open import HeapChange public
 open import Preservation public
 open import Confinement public
 open import Immutable public
+open import ReadonlyState public

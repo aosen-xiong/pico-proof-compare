@@ -91,6 +91,15 @@ with tempfile.TemporaryDirectory() as tmp:
                                        'snoc-closed cons-closed returned-closed write-confined confine in-range').split()),
                        ('Immutable',('strict-mut scope-sub dynamic-scope guard-sub end-eq unchanged-write not-final '
                                      'write-mode distinct-write frozen-slot preserve-immutable').split()),
+                       ('Labels',('tag-sub access lift-graph lower-graph tag-read tag-write env-lift env-update env-local '
+                                  'mark-args read-view expr-mark ctx-after same-guards').split()),
+                       ('LabelHeap',('adapt-id adapt-sub init-tag init-edge init-slots fresh-at old-at new-imm tag-color '
+                                     'append-graph new-labels put-graph must-mut guard-mut write-labels').split()),
+                       ('LabelCall',('argument-same indexed call-view argument-label nonmut imm-label enter-env call-ctx '
+                                     'collapse post-sub post-bound post-refine post-view imm-bound lower-keeps call-env '
+                                     'marked-result').split()),
+                       ('LabelProof','old-dom compose-guards lift-guards narrow-mark preserve-labels'.split()),
+                       ('ReadonlyState','member-index blank-graph blank-env protected-slot call-slot'.split()),
                        ('Pico',[])]:
         path = Path('agda',name+'.agda')
         target = Path(tmp,path.name)
