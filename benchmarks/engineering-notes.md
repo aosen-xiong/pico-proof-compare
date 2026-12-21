@@ -613,3 +613,13 @@ moves the caller environment to the post-heap and transports the typed
 return value back to the caller's qualifier context. A single induction
 on evaluation excludes MUTATIONEXP and establishes configuration typing
 conditional on OK. NPE remains a possible outcome.
+
+### Isabelle immutable objects
+
+Induction on successful big-step evaluations carries a field index and the
+initial object type. Final and RDA fields are protected in every scope.
+In a strict scope, writing an assignable field requires a mutable receiver,
+which runtime typing excludes for immutable objects. Composition in the
+sequence case uses the intermediate field vector supplied by the first
+induction hypothesis. Abstract reachability propagates immutability along
+RDM and immutable fields.

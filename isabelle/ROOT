@@ -1,1 +1,1 @@
-session Pico = HOL + theories Soundness
+session Pico = HOL + theories Immutable

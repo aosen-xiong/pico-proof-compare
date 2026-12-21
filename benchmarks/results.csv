@@ -160,3 +160,4 @@ Isabelle,Isabelle2026,arm64,Properties,513024d2627054bc471cdd7e0a03fa1509d1dce02
 Isabelle,Isabelle2026,arm64,HeapChange,1f2226319aad7462b97a82985e98def711be448d7543c6d63852f4343e05ebf5,72,125,2,4,19,33.6,1292025856,HOL / session including imports
 Isabelle,Isabelle2026,arm64,CallFrame,c0c296020597e3096e7877dbf3f1dac6ed08368ee77252a42faa8b3985b6f2f1,39,72,0,5,6,39.86,1175732224,HOL / session including imports
 Isabelle,Isabelle2026,arm64,Soundness,a9ab4af1eca93b75c20a97c2a0c218810f245312fac8f377414ca7e2dc3f6fec,28,78,0,3,5,40.127,1151467520,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Immutable,6dd39d9c8b16a955307be9955b6a9d585ed4ecd31749288de4bb401d6aa70340,54,62,2,8,7,41.853,1139769344,HOL / session including imports
