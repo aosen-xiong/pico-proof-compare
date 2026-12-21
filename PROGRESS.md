@@ -114,3 +114,5 @@ HeapChange verifies all four remaining write and allocation results. Phase 3 is 
 Phase 4 verifies preservation_pico and well_typed_no_mutation_exp with six supporting results (196 total).
 
 F* verified abstract and concrete state preservation with 215 mapped results and 14 public results. The fresh audit passed all 212 adaptation cases.
+
+F* verified all 17 mapped confinement statements and five readonly frame results. The fresh audit covers 237 results including 16 public statements.

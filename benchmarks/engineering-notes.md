@@ -739,3 +739,5 @@ statement. Calls use the method body witness returned by dispatch and
 restore the caller via heap growth.
 
 F* carries the original field value through nested calls by induction on successful big-step derivations. The guard distinguishes immutable scope from field-specific protection.
+
+F* run_closed returns both closure and unchanged lookups for excluded old indices. Both projections hold on exceptional exits. Successful calls rebuild caller roots, while error exits retain the callee environment.
