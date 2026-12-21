@@ -22,3 +22,11 @@ Run `make lean`, `make dafny`, `make antt-native` or `make agda` to verify all f
 for coverage, [proof engineering notes](benchmarks/engineering-notes.md)
 for representation choices, and [results](benchmarks/results.csv) for
 per-module measurements.
+
+## GitHub verification times
+
+Open [PICO verification](https://github.com/aosen-xiong/pico-proof-compare/actions/workflows/pico.yml) and select a run to see all seven jobs and their comparison table. Download the `pico-comparison` artifact for the CSV and Markdown reports. The CSV includes individual wall times, CPU model, available cores, tool versions, commands and commit.
+
+Pushes to main and pull requests check each system once. For a repeated comparison, select **Run workflow** and choose three or five checks. Each sample starts with a fresh copy of the project. Installed tools, standard libraries and OS file caches may stay warm. The timer includes the native build driver, elaboration, verification and writing outputs. It excludes installation, source copying, Rocq's separate assumption checks and the F* adaptation audit. AnTT runs the native checker with the documented debug profile. Isabelle rebuilds the Pico session over HOL.
+
+Compare complete project build times on the same revision. Runner hardware and parallelism can vary. The Rocq project contains 597 named results and all six ports share 254 mapped statements, with different auxiliary proofs. These timings cannot isolate verifier performance on identical proof terms. Failed or missing jobs have no reported median.

@@ -61,6 +61,9 @@ with tempfile.TemporaryDirectory() as tmp:
                      proof, defs, len(mapped), aux, round(elapsed, 3), rss,
                      "F* prelude and list library / Z3"])
     assert checked == set(mapping), set(mapping) - checked
+    if "--project-only" in sys.argv:
+        print(f"F* checked {len(checked)} mapped results")
+        sys.exit(0)
     subprocess.run(["make", "compare"], check=True)
     cases = re.findall(r"^(vpa_\w+) (\w+) (\w+) = (\w+)$",
                        Path("antt/src/ViewpointAdaptation.antt").read_text(), re.M)
