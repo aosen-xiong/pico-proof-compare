@@ -714,3 +714,10 @@ constructor similarly branches on the body outcome. A null placeholder
 for the unused exceptional return value is internal to the derivation.
 Failures retain the callee state exactly as in Rocq. The old-object proof
 generalizes to all outcomes and returns the final object as a witness.
+
+Reachable-in is represented by a path whose length is at most the fuel.
+The empty path allows equality even at zero fuel. Cycle elimination and
+the finite-domain length bound justify searching up to the heap size.
+The decision returns either a witness or a function refuting a witness.
+Five normalization checks cover cycles, dangling references, an empty
+heap and two-edge traversal.
