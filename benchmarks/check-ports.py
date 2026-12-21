@@ -75,7 +75,9 @@ with tempfile.TemporaryDirectory() as tmp:
                        ('StaticExamples',['creation']),('Runtime',['widen','unmap']),
                        ('Bigstep',('ref-unique no-ref read-slot typed-local rdm-read slot-qual read-value '
                                    'return-unique write-unique write-keeps-type write-heap').split()),
-                       ('DynamicExamples',[]),('Pico',[])]:
+                       ('DynamicExamples',[]),
+                       ('Reachability','cut map-length range-length range-member remove-one count dom-dec slot-dec within-dec bounded'.split()),
+                       ('ReachExamples','two-hops cycle-edge unreachable dangling outside'.split()),('Pico',[])]:
         path = Path('agda',name+'.agda')
         target = Path(tmp,path.name)
         shutil.copyfile(path,target)

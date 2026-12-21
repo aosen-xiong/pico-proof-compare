@@ -432,3 +432,14 @@ Adaptation splits on the declared qualifier first so fixed field types
 reduce with an unknown receiver. The 212 concrete equations are rechecked
 after this change. Expression preservation uses field lookup determinism
 to reconcile the inherited static slot with the runtime slot.
+
+### Agda reachability
+
+The decision procedure follows the bounded-path proof. After cutting cycles,
+each visited location consumes a distinct element of the finite range of
+heap indices. Removing one element preserves membership for every other
+index, so a simple path has fewer edges than heap entries. Bounded search
+may revisit subproblems. Its initial domain check prevents an out-of-range
+location from being reachable from itself. Five normalization tests exercise
+a cycle, a two-edge path, an unreachable target, a dangling reference and
+out-of-range reflexivity.
