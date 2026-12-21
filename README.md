@@ -8,11 +8,11 @@ This repository compares mechanizations of the same PICO calculus. Start with [q
 | antt | Rattle / AnTT | All five phases verified natively, with 254 mapped statements. Linux dual-kernel rerun pending. See [coverage](antt/NEXT-STAGE.md). |
 | lean | Lean 4 | See [progress](PROGRESS.md) |
 | agda | Agda | All five phases verified in safe mode with 254 mapped statements |
-| isabelle | Isabelle/HOL | Phase 1 verified with 46 mapped results and 212 adaptation cases |
+| isabelle | Isabelle/HOL | Phases 1 and 2 verified with 95 mapped results and 212 adaptation cases |
 | dafny | Dafny | See [progress](PROGRESS.md) |
 | fstar | F* | Scheduled after the other six systems |
 
-Run `make isabelle` for the Isabelle foundations or `make isabelle-audit` to include finite cases and measurements.
+Run `make isabelle` for the Isabelle theories or `make isabelle-audit` to include finite cases and measurements.
 
 Run `make compare` to compare 212 viewpoint adaptation cases between Rocq and AnTT using Python 3. Run `make antt` for a fresh dual-kernel audit with the matching checker installed per [AnTT instructions](antt/README.md). Checker binaries are excluded from Git. The Rocq snapshot includes its original build instructions and license.
 

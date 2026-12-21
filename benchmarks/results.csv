@@ -144,8 +144,12 @@ Agda,2.9.0,arm64,LabelCall,50f1afbc5fd4a0a2e7b24d625f7f5ffda41ebba838186ba42dd2f
 Agda,2.9.0,arm64,LabelProof,f47ae8701c47705c76f84085f567155fea0a491b817ea8e59c5912dadf36a176,52,40,0,0,5,0.416,199294976,safe / builtins
 Agda,2.9.0,arm64,ReadonlyState,e2d33b38a4bdb765f23701a258f03887a0f30c00144f4d3f6cc7709ba438d472,115,75,4,17,5,0.457,168853504,safe / builtins
 Agda,2.9.0,arm64,Pico,a766a04d25e0386c9c5b295ef48baa55b55c980bdb885130805be3403160e0b2,3,0,0,0,0,0.264,141508608,safe / builtins
-Isabelle,Isabelle2026,arm64,Helpers,2c1cb1cfcb6139efdf8bbc38d77df197984ac7d232c1ba53a5af926d594446e1,33,34,5,32,2,8.757,1637335040,HOL / session including imports
-Isabelle,Isabelle2026,arm64,PicoSyntax,bcf6e422f845e3aed3e0ee2b6c31acc0cd43eded092eaaa63dcd00fbd091fe92,32,0,24,0,0,8.737,1580957696,HOL / session including imports
-Isabelle,Isabelle2026,arm64,Qualifiers,54baccd857811e005740c10efc2ceb67c0f8cd36663ae71a399a5600dce1c4ed,13,2,6,2,0,5.21,1506066432,HOL / session including imports
-Isabelle,Isabelle2026,arm64,Subtyping,e5a1fd714cc0fff55ffb246a9e7e225e398d6fd02772f2d55cc8b6a014b68653,27,5,4,5,0,8.949,1745567744,HOL / session including imports
-Isabelle,Isabelle2026,arm64,ViewpointAdaptation,d73e193a856cb2d3bee30a5304f98baeb78aab8cfe85064b0674307067e2e4f5,67,8,17,7,0,5.376,1495695360,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Dispatch,6924d22985cb18d7f47f4a596a6a5a5118f2833618305b29c46a60f6c5a884f0,17,63,0,4,1,21.148,1053638656,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Helpers,2c1cb1cfcb6139efdf8bbc38d77df197984ac7d232c1ba53a5af926d594446e1,33,34,5,32,2,16.851,1078312960,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Lookup,2f002e02d534f2b64ca646e7e190ee161bf586e6ee9f339184ae3844475962e4,63,16,14,14,0,20.92,1047658496,HOL / session including imports
+Isabelle,Isabelle2026,arm64,PicoSyntax,bcf6e422f845e3aed3e0ee2b6c31acc0cd43eded092eaaa63dcd00fbd091fe92,32,0,24,0,0,17.713,1078198272,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Qualifiers,54baccd857811e005740c10efc2ceb67c0f8cd36663ae71a399a5600dce1c4ed,13,2,6,2,0,15.428,1034829824,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Refinement,54ded10877e0c9d23e1f24da5ec77b3d58d8bb8cb9407df611e36ffb945935ff,79,46,7,24,6,24.984,1336279040,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Subtyping,e5a1fd714cc0fff55ffb246a9e7e225e398d6fd02772f2d55cc8b6a014b68653,27,5,4,5,0,18.278,1086767104,HOL / session including imports
+Isabelle,Isabelle2026,arm64,Typing,20b2ac7d359b002a0ecf81065712f6386d32e99176172fbeae231c42abf97534,103,15,15,7,1,18.616,1077968896,HOL / session including imports
+Isabelle,Isabelle2026,arm64,ViewpointAdaptation,d73e193a856cb2d3bee30a5304f98baeb78aab8cfe85064b0674307067e2e4f5,64,11,17,7,0,14.229,1015316480,HOL / session including imports

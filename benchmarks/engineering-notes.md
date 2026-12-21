@@ -528,3 +528,29 @@ Nitpick Kodkod startup thread default to two, with the JVM property
 isabelle.threads also set to two. Naproche is excluded from startup.
 The ML kernel, HOL image and proof rules are unchanged. An ordinary
 installation can use the standard Isabelle command on PATH.
+
+### Isabelle static semantics
+
+Field collection follows Rocq even on malformed tables. Missing and root
+classes yield no fields. A root contributes its methods in method collection.
+Named lookup searches each method list from the front and climbs only on
+failure. Determinism uses induction on one derivation and inversion on
+the other, with metis restricted to equality of option constructors.
+
+The scope predicates select field and call adaptations independently of
+strict assignability. The four write rules and two call rules share one
+constructor each. The scope order admits every callee for an abstract
+caller, only concrete or transitive callees for a concrete caller, only
+readonly or transitive callees for a readonly caller, and only transitive
+callees for a transitive caller. The positional call arguments follow
+Typing.v and Bigstep.v (destination, method, receiver, arguments).
+
+A refinement path admits a single bound summarizing its qualifier
+constraints. The parent-side bound wins unless it is RDM. Composition
+preserves covariance of results and contravariance of parameters and
+receiver qualifiers. The auxiliary relation below permits equality at
+Lost because signature refinement has an unconditional reflexive case.
+It never replaces qsub in a typing rule. The shared summary gives the
+joint result and parameter constraints without separate path inductions.
+Structured proof blocks now count in proof lines from the first proof
+command through the end of the fact.

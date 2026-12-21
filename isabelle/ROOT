@@ -1,2 +1,1 @@
-session Pico = HOL +
-  theories Subtyping
+session Pico = HOL + theories Dispatch

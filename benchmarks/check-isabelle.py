@@ -32,7 +32,16 @@ with tempfile.TemporaryDirectory() as tmp:
         assert mapped <= facts, mapped - facts
         defs = len(re.findall(r"^(?:datatype|type_synonym|fun|definition|abbreviation|inductive) ", text, re.M))
         lines = [line.strip() for line in text.splitlines() if line.strip()]
-        proof = sum(line.startswith(("by ", "using ", "lemmas ")) for line in lines)
+        proof = 0
+        in_fact = in_proof = False
+        for line in lines:
+            if line.startswith(("lemma ", "lemmas ")):
+                in_fact, in_proof = True, False
+            elif line.startswith(("definition ", "text ", "abbreviation ", "inductive ", "end")):
+                in_fact, in_proof = False, False
+            if in_fact and line.startswith(("proof", "using ", "unfolding ", "by ", "lemmas ")):
+                in_proof = True
+            proof += int(in_proof)
         Path(tmp, "ROOT").write_text("session PicoMeasure = HOL +\n  theories " + source.stem + "\n")
         start = time.monotonic()
         pid = os.posix_spawn(exe, [exe, "build", "-c", "-D", tmp], os.environ)
