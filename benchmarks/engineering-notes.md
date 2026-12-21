@@ -685,3 +685,8 @@ qualifier projection. Generic list lemmas use propositional equality and
 work without decidable element equality. F* requires lowercase initial
 letters for functions, so Forall and Forall2 mappings start with lowercase.
 See [F* verification](../fstar/README.md) for the trust and timing model.
+
+F* lookup uses indexed witnesses rather than a search with an arbitrary
+depth limit. Nested pattern matches expose the equal class and parent
+indices to Z3. This preserves the missing-class rules and does not assume
+a well-formed class table in the determinism proofs.

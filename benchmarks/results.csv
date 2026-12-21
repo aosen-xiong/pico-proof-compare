@@ -170,7 +170,8 @@ Isabelle,Isabelle2026,arm64,LabelHeap,1e8e61c84c5326ca45e40836e31d680398c805cd66
 Isabelle,Isabelle2026,arm64,LabelCall,5ce01061585902435a96271de95bea56210febbda2447fc7426a5cfdd9285b99,48,85,1,0,14,32.541,1752104960,HOL / session including imports
 Isabelle,Isabelle2026,arm64,LabelProof,ee8b7fff9dc1bac37751c6c897a37f48ca9079c8aa78b4efebafb70223d40b2a,21,60,0,0,7,34.684,1673543680,HOL / session including imports
 Isabelle,Isabelle2026,arm64,ReadonlyState,282c9ca2789c47a50f881d52d87227d722a2cad11aa7baf59b9f2b19448c7a89,54,34,1,6,6,33.534,2478374912,HOL / session including imports
-F*,F* 2026.12.20 / Z3 4.13.3,arm64,Pico.Syntax,057555f00c1fdacfe5e9da3658c7dbcfbab03d7366f0b0ee13da74c830dd7fcd,50,0,38,0,0,0.338,69681152,F* prelude and list library / Z3
-F*,F* 2026.12.20 / Z3 4.13.3,arm64,Pico.ViewpointAdaptation,79cab6e9339635a24215a1e1f3d8cadba44e4c609faad089cc1e701987e0e267,30,14,16,7,0,0.074,58195968,F* prelude and list library / Z3
-F*,F* 2026.12.20 / Z3 4.13.3,arm64,Pico.Helpers,1b6a7749de839f35697e3e1135a061c894eb35d392f4a0db9d0c237645b0f662,29,78,5,32,2,0.364,79347712,F* prelude and list library / Z3
-F*,F* 2026.12.20 / Z3 4.13.3,arm64,Pico.Subtyping,77c8ec3cc1e255b87d73529650054b6ab579c8339005cdc20eeb662885b782ae,21,25,5,7,0,0.204,81346560,F* prelude and list library / Z3
+F*,F* 2026.12.20 / Z3 4.13.3,arm64,Pico.Syntax,057555f00c1fdacfe5e9da3658c7dbcfbab03d7366f0b0ee13da74c830dd7fcd,50,0,38,0,0,0.328,69697536,F* prelude and list library / Z3
+F*,F* 2026.12.20 / Z3 4.13.3,arm64,Pico.ViewpointAdaptation,79cab6e9339635a24215a1e1f3d8cadba44e4c609faad089cc1e701987e0e267,30,14,16,7,0,0.073,58261504,F* prelude and list library / Z3
+F*,F* 2026.12.20 / Z3 4.13.3,arm64,Pico.Helpers,1b6a7749de839f35697e3e1135a061c894eb35d392f4a0db9d0c237645b0f662,29,78,5,32,2,0.355,79347712,F* prelude and list library / Z3
+F*,F* 2026.12.20 / Z3 4.13.3,arm64,Pico.Subtyping,77c8ec3cc1e255b87d73529650054b6ab579c8339005cdc20eeb662885b782ae,21,25,5,7,0,0.201,81330176,F* prelude and list library / Z3
+F*,F* 2026.12.20 / Z3 4.13.3,arm64,Pico.Lookup,391460069d8135d05ad03fb8c18c1972053e43524f1916119a9329be8f62ae54,49,59,15,14,1,0.383,91291648,F* prelude and list library / Z3
