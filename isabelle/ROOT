@@ -1,1 +1,1 @@
-session Pico = HOL + theories Examples
+session Pico = HOL + theories Confinement

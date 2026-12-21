@@ -631,3 +631,12 @@ The sequence examples check the intermediate state and exception outcome.
 The three allocation examples specialize one proof over all constructor
 qualifiers. The override examples exercise variance and the different
 receiver checks for mutable and receiver-dependent class bounds.
+
+### Isabelle execution confinement
+
+The induction carries two sets of allowed locations, the original reachable
+set and every location at or above the initial heap length. A second
+induction shows that lookup outside their union is unchanged for every
+outcome, including exceptional exits. Specializing to successful execution
+gives the Rocq theorem. Splitting the updated-object and updated-field
+equalities explicitly avoided lengthy automatic proof search.
