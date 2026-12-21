@@ -1,0 +1,207 @@
+from Prim.Native.Nat use zero, suc, ◌<◌, ◌≤◌
+from native.List use length
+from native.Decide use ℕ_discrete
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl, sym
+from std.Logic use ◌≢◌, ◌⊎◌, inl, inr
+from pico.Bigstep use rch_heap, rch_step, rch_trans, update_field, wf_field_value, live, wf_heap, wf_r_config, eval_result, OK, reachable_locations_from_initial_env, eval_expr, EBS_Null, EBS_Val, EBS_Field, frame, put, eval_stmt, SBS_Skip, SBS_Local, SBS_Assign, SBS_Assign_NPE, SBS_FldWrite_NPE, SBS_FldWrite, SBS_FldWrite_MUTATIONEXP, SBS_New, SBS_Call_NPE, SBS_Call, SBS_Call_NPE_Body, SBS_Call_MUTATIONEXP_Body, SBS_Seq, SBS_Seq_NPE_first, SBS_Seq_NPE_second, SBS_Seq_MUTATIONEXP_first, SBS_Seq_MUTATIONEXP_second, uncons_map
+from pico.Extension use eval_stmt_preserves_heap_domain_simple
+from pico.Helpers use runtime_getObj, runtime_getVal, runtime_lookup_list, update, update_same, update_diff, update_length, gget_dom, runtime_getObj_dom, gget_Some, gget_last, gget_last2, Forall_nth_error, Forall2_nth_error
+from pico.Locals use snoc_length
+from pico.Strict use object_at
+from pico.Subtyping use gget
+from pico.Syntax use s_env, expr, stmt, field_def, class_table, q_r, Loc, value, Null_a, Iot, r_env, Obj, set_fields_map, heap
+from pico.ViewpointAdaptation use vpa_mutability_object_creation
+
+abbrev pub confined_loc : (Loc → Type 0) → Loc → Loc → Type 0
+confined_loc Q n i = Q i ⊎ (n ≤ i)
+abbrev pub raw_heap_edge : heap → Loc → Loc → Type 0
+raw_heap_edge h i j = (o : Obj) × (f : Loc) × (runtime_getObj h i ≡ some o) × (gget o.fields_map f ≡ some (Iot j))
+abbrev pub env_is_confined : (Loc → Type 0) → Loc → r_env → Type 0
+env_is_confined Q n r = (x j : Loc) → runtime_getVal r x ≡ some (Iot j) → confined_loc Q n j
+abbrev pub heap_is_confined : (Loc → Type 0) → Loc → heap → Type 0
+heap_is_confined Q n h = (i j : Loc) → confined_loc Q n i → raw_heap_edge h i j → confined_loc Q n j
+abbrev pub state_is_confined : (Loc → Type 0) → Loc → r_env → heap → Type 0
+state_is_confined Q n r h = env_is_confined Q n r × heap_is_confined Q n h
+
+pub wf_config_value_dom : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {x i : Loc} →
+  wf_r_config CT Γ r h → runtime_getVal r x ≡ some (Iot i) → i < length h
+wf_config_value_dom {h = h} {x = x} {i = i} w val =
+  let z = Forall_nth_error (live h) x (Iot i) w.2.2 val in step (runtime_getObj h i) refl z
+  where
+    step : (u : Option Obj) → runtime_getObj h i ≡ u → live h (Iot i) → i < length h
+    step none eq p = absurd (rw eq at p)
+    step (some o) eq p = runtime_getObj_dom i o h eq
+
+pub wf_raw_edge_target_dom : {CT : class_table} {h : heap} {i j : Loc} → wf_heap CT h → raw_heap_edge h i j → j < length h
+wf_raw_edge_target_dom {CT} {h} {i} {j} wh e =
+  let z = wh i (runtime_getObj_dom i e.0 h e.2) in
+  let a1 = rw e.2 at z in
+  let fd = gget_Some a1.1 e.1 (rw (← a1.3) (gget_dom e.0.fields_map e.1 (Iot j) e.3)) in
+  let v = Forall2_nth_error (wf_field_value CT h e.0.rt_type.rqtype) e.1 (Iot j) fd.0 a1.4 e.3 fd.1 in
+  step (runtime_getObj h j) refl fd.0 v
+  where
+    step : (u : Option Obj) → runtime_getObj h j ≡ u → (fd : field_def) → wf_field_value CT h e.0.rt_type.rqtype (Iot j) fd → j < length h
+    step none eq fd bad = absurd (rw eq at bad)
+    step (some o) eq fd good = runtime_getObj_dom j o h eq
+
+pub initial_state_is_confined : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} →
+  wf_r_config CT Γ r h → state_is_confined (reachable_locations_from_initial_env h r) (length h) r h
+initial_state_is_confined {h = h} w =
+  (λ x i val. inl (x, i, val, rch_heap (wf_config_value_dom w val)),
+   λ i j p e. elim p [
+     inl z ↦ inl (z.0, z.1, z.2, rch_trans z.3 (rch_step {o = e.0} {f = e.1} (wf_raw_edge_target_dom w.1 e) e.2 e.3))
+     | inr d ↦ let dom = runtime_getObj_dom i e.0 h e.2 in absurd omega ])
+
+abbrev confined_value : (Loc → Type 0) → Loc → value → Type 0
+confined_value Q n v = (j : Loc) → v ≡ Iot j → confined_loc Q n j
+
+expr_conf : {CT : class_table} {r r' : r_env} {h h' : heap} {e : expr} {v : value} {Q : Loc → Type 0} {n : Loc} →
+  state_is_confined Q n r h → eval_expr CT r h e v OK r' h' → confined_value Q n v
+expr_conf w EBS_Null j e = absurd cc
+expr_conf w (EBS_Val {x} val) j e = w.0 x j (rw (← e) val)
+expr_conf w (EBS_Field {x} {f} {i} {o} val obj slot) j e = w.1 i j (w.0 x i val) (o, f, obj, rw (← e) slot)
+
+pub eval_expr_preserves_confinement : {CT : class_table} {r : r_env} {h : heap} {e : expr} {i : Loc} {Q : Loc → Type 0} {n : Loc} →
+  state_is_confined Q n r h → eval_expr CT r h e (Iot i) OK r h → confined_loc Q n i
+eval_expr_preserves_confinement {i = i} w ev = expr_conf w ev i refl
+
+pub raw_edge_after_update : (h : heap) (x : Loc) (o : Obj) (f : Loc) (v : value) (i j : Loc) →
+  runtime_getObj h x ≡ some o → raw_heap_edge (update_field h x f v) i j →
+  raw_heap_edge h i j ⊎ ((i ≡ x) × (v ≡ Iot j))
+raw_edge_after_update h x o f v i j obj e =
+  let new = set_fields_map o (update f v o.fields_map) in
+  let hit : runtime_getObj (update_field h x f v) x ≡ some new = rw obj (update_same x new h (runtime_getObj_dom x o h obj)) in
+  let get = e.2 in
+  let slot = e.3 in
+  elim (ℕ_discrete x i) [
+    no ne ↦ inl (e.0, e.1, rw (obj, update_diff x i new h ne) at get, slot)
+    | yes eq ↦
+      let same : e.0 ≡ new = cc in
+      let s = rw same at slot in
+      elim (ℕ_discrete f e.1) [
+        no n ↦ inl (o, e.1, rw (← eq) obj, rw (update_diff f e.1 v o.fields_map n) at s)
+        | yes fg ↦
+          let d = gget_dom (update f v o.fields_map) e.1 (Iot j) s in
+          let dom = rw (update_length f v o.fields_map, ← fg) at d in
+          inr (sym eq, cc (s, fg, update_same f v o.fields_map dom)) ] ]
+
+pub raw_edge_after_append : (h : heap) (o : Obj) (i j : Loc) → raw_heap_edge (h ++ (o ∷ [])) i j →
+  raw_heap_edge h i j ⊎ ((i ≡ length h) × ((f : Loc) × (gget o.fields_map f ≡ some (Iot j))))
+raw_edge_after_append h o i j e =
+  let d = runtime_getObj_dom i e.0 (h ++ (o ∷ [])) e.2 in
+  let dom = rw (snoc_length h o) at d in
+  let get = e.2 in
+  elim (ℕ_discrete i (length h)) [
+    yes eq ↦ let same : o ≡ e.0 = cc (eq, get, gget_last h o) in inr (eq, (e.1, rw same e.3))
+    | no ne ↦ inl (e.0, e.1, rw (gget_last2 h o i omega) at get, e.3) ]
+pub runtime_lookup_list_nth_zs : (r : r_env) (zs : List Loc) (vs : List value) (f : Loc) (v : value) →
+  runtime_lookup_list r zs ≡ some vs → gget vs f ≡ some v →
+  (x : Loc) × (gget zs f ≡ some x) × (runtime_getVal r x ≡ some v)
+runtime_lookup_list_nth_zs r [] vs f v rt get =
+  let e : vs ≡ [] = cc in let bad = rw e at get in absurd cc
+runtime_lookup_list_nth_zs r (x ∷ xs) vs zero v rt get =
+  let u = uncons_map (runtime_getVal r x) (runtime_lookup_list r xs) vs rt in
+  let p = rw u.4 at get in (x, refl, cc (u.2, p))
+runtime_lookup_list_nth_zs r (x ∷ xs) vs (suc f) v rt get =
+  let u = uncons_map (runtime_getVal r x) (runtime_lookup_list r xs) vs rt in
+  runtime_lookup_list_nth_zs r xs u.1 f v u.3 (rw u.4 at get)
+
+pub env_confined_lookup_list : {Q : Loc → Type 0} {n : Loc} {r : r_env} {xs : List Loc} {vs : List value} →
+  env_is_confined Q n r → runtime_lookup_list r xs ≡ some vs → (f j : Loc) → gget vs f ≡ some (Iot j) → confined_loc Q n j
+env_confined_lookup_list {r = r} {xs = xs} {vs = vs} env rt f j get =
+  let u = runtime_lookup_list_nth_zs r xs vs f (Iot j) rt get in env u.0 j u.2
+
+pub env_confined_update : {Q : Loc → Type 0} {n : Loc} {r : r_env} (x : Loc) (v : value) →
+  env_is_confined Q n r → ((j : Loc) → v ≡ Iot j → confined_loc Q n j) → env_is_confined Q n (put r x v)
+env_confined_update {r = r} x v env good y j get =
+  elim (ℕ_discrete x y) [
+    yes eq ↦
+      let d = gget_dom (update x v r.vars) y (Iot j) get in
+      let dom = rw (update_length x v r.vars, ← eq) at d in
+      good j (cc (eq, get, update_same x v r.vars dom))
+    | no ne ↦ env y j (rw (update_diff x y v r.vars ne) at get) ]
+
+frame_conf : {Q : Loc → Type 0} {n : Loc} {r : r_env} {xs : List Loc} {vs : List value} {y i : Loc} →
+  env_is_confined Q n r → runtime_getVal r y ≡ some (Iot i) → runtime_lookup_list r xs ≡ some vs → env_is_confined Q n (frame i vs)
+frame_conf {y = y} {i = i} env val rt zero j get = let e : j ≡ i = cc in rw e (env y i val)
+frame_conf env val rt (suc f) j get = env_confined_lookup_list env rt f j get
+
+pub eval_stmt_preserves_confinement : {CT : class_table} {r : r_env} {h : heap} {s : stmt} {res : eval_result}
+  {r' : r_env} {h' : heap} {Q : Loc → Type 0} {n : Loc} →
+  n ≤ length h → state_is_confined Q n r h → eval_stmt CT r h s res r' h' → state_is_confined Q n r' h'
+eval_stmt_preserves_confinement d w SBS_Skip = w
+eval_stmt_preserves_confinement {r = r} d w (SBS_Local miss) =
+  (λ x j get.
+    let dom = gget_dom (r.vars ++ (Null_a ∷ [])) x (Iot j) get in
+    let dx = rw (snoc_length r.vars Null_a) at dom in
+    elim (ℕ_discrete x (length r.vars)) [
+      yes e ↦ absurd (cc (get, e, gget_last r.vars Null_a))
+      | no ne ↦ w.0 x j (rw (gget_last2 r.vars Null_a x omega) at get) ], w.1)
+eval_stmt_preserves_confinement d w (SBS_Assign {x} {w = v} old ev) =
+  (env_confined_update x v w.0 (expr_conf w ev), w.1)
+eval_stmt_preserves_confinement d w (SBS_Assign_NPE old ev) = w
+eval_stmt_preserves_confinement d w (SBS_FldWrite_NPE val) = w
+eval_stmt_preserves_confinement d w (SBS_FldWrite_MUTATIONEXP rx obj get sa vy can) = w
+eval_stmt_preserves_confinement {h = h} d w (SBS_FldWrite {f} {y} {i} {o} {w = v} rx obj get sa vy can) =
+  (w.0, λ l j p e. elim (raw_edge_after_update h i o f v l j obj e) [
+    inl old ↦ w.1 l j p old | inr new ↦ w.0 y j (rw (← new.1) vy) ])
+eval_stmt_preserves_confinement {h = h} d w (SBS_New {x} {c} {qc} {ctx} {vs} this args mu) =
+  let o = object_at (vpa_mutability_object_creation ctx qc) c vs in
+  (env_confined_update x (Iot (length h)) w.0 (λ j e. let eq : j ≡ length h = cc in inr (rw eq d)),
+   λ i j p e. elim (raw_edge_after_append h o i j e) [
+     inl old ↦ w.1 i j p old | inr new ↦ env_confined_lookup_list w.0 args new.1.0 j new.1.1 ])
+eval_stmt_preserves_confinement d w (SBS_Call_NPE val) = w
+eval_stmt_preserves_confinement d w (SBS_Call {x} {md} {v} val base dyn args body ret) =
+  let z = eval_stmt_preserves_confinement d (frame_conf w.0 val args, w.1) body in
+  (env_confined_update x v w.0 (λ j e. z.0 md.mbody.mreturn j (rw (← e) ret)), z.1)
+eval_stmt_preserves_confinement d w (SBS_Call_NPE_Body val base dyn args body) =
+  eval_stmt_preserves_confinement d (frame_conf w.0 val args, w.1) body
+eval_stmt_preserves_confinement d w (SBS_Seq_NPE_first p) = eval_stmt_preserves_confinement d w p
+eval_stmt_preserves_confinement d w (SBS_Call_MUTATIONEXP_Body val base dyn args body) =
+  eval_stmt_preserves_confinement d (frame_conf w.0 val args, w.1) body
+eval_stmt_preserves_confinement d w (SBS_Seq_MUTATIONEXP_first p) = eval_stmt_preserves_confinement d w p
+eval_stmt_preserves_confinement d w (SBS_Seq p q1) =
+  let le = eval_stmt_preserves_heap_domain_simple p in
+  eval_stmt_preserves_confinement omega (eval_stmt_preserves_confinement d w p) q1
+eval_stmt_preserves_confinement d w (SBS_Seq_NPE_second p q1) =
+  let le = eval_stmt_preserves_heap_domain_simple p in
+  eval_stmt_preserves_confinement omega (eval_stmt_preserves_confinement d w p) q1
+eval_stmt_preserves_confinement d w (SBS_Seq_MUTATIONEXP_second p q1) =
+  let le = eval_stmt_preserves_heap_domain_simple p in
+  eval_stmt_preserves_confinement omega (eval_stmt_preserves_confinement d w p) q1
+untouched : {CT : class_table} {r : r_env} {h : heap} {s : stmt} {r' : r_env} {h' : heap}
+  {Q : Loc → Type 0} {n i : Loc} → n ≤ length h → state_is_confined Q n r h →
+  eval_stmt CT r h s OK r' h' → i < n → (Q i → ⊥) → runtime_getObj h' i ≡ runtime_getObj h i
+untouched d w SBS_Skip old outside = refl
+untouched d w (SBS_Local miss) old outside = refl
+untouched d w (SBS_Assign val ev) old outside = refl
+untouched {h = h} {i = i} d w (SBS_New {c} {qc} {ctx} {vs} this args mu) old outside =
+  gget_last2 h (object_at (vpa_mutability_object_creation ctx qc) c vs) i omega
+untouched {h = h} {i = j} d w (SBS_FldWrite {x} {f} {i} {o} {w = v} rx obj slot sa vy ok) old outside =
+  let ne : i ≢ j = λ e. elim (w.0 x i rx) [ inl q1 ↦ outside (rw (← e) q1) | inr fresh ↦ absurd omega ] in
+  rw obj (update_diff i j (set_fields_map o (update f v o.fields_map)) h ne)
+untouched d w (SBS_Call val base dyn args body ret) old outside =
+  untouched d (frame_conf w.0 val args, w.1) body old outside
+untouched d w (SBS_Seq p q1) old outside =
+  let le = eval_stmt_preserves_heap_domain_simple p in
+  let first = untouched d w p old outside in
+  let second = untouched omega (eval_stmt_preserves_confinement d w p) q1 old outside in
+  rw second first
+
+pub confined_eval_preserves_old_object : {CT : class_table} {r : r_env} {h : heap} {s : stmt} {r' : r_env} {h' : heap}
+  {Q : Loc → Type 0} {n i c : Loc} {k : q_r} {vs ws : List value} →
+  n ≤ length h → state_is_confined Q n r h → eval_stmt CT r h s OK r' h' →
+  runtime_getObj h i ≡ some (object_at k c vs) → runtime_getObj h' i ≡ some (object_at k c ws) →
+  i < n → (Q i → ⊥) → vs ≡ ws
+confined_eval_preserves_old_object d w ev obj last old outside = cc (obj, last, untouched d w ev old outside)
+
+pub eval_preserves_old_unreachable_object : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {s : stmt} {r' : r_env} {h' : heap}
+  {i c : Loc} {k : q_r} {vs ws : List value} →
+  wf_r_config CT Γ r h → eval_stmt CT r h s OK r' h' →
+  runtime_getObj h i ≡ some (object_at k c vs) → runtime_getObj h' i ≡ some (object_at k c ws) →
+  (reachable_locations_from_initial_env h r i → ⊥) → vs ≡ ws
+eval_preserves_old_unreachable_object {h = h} {i = i} {c = c} {k = k} {vs = vs} w ev obj last outside =
+  confined_eval_preserves_old_object {n = length h} omega (initial_state_is_confined w) ev obj last
+    (runtime_getObj_dom i (object_at k c vs) h obj) outside

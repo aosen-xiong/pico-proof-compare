@@ -1,0 +1,113 @@
+from Prim.Native.Nat use zero, suc, ◌<◌, ◌≤◌, ℕ
+from native.List use length
+from native.Decide use ℕ_discrete
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use ◌≡◌, refl, sym
+from std.Logic use ◌⊎◌, inl, inr
+from pico.Bigstep use reachable, rch_heap, rch_step, rch_trans, heap_edge, heap_edge_reachable, member, find_in_list_dec
+from pico.Helpers use Forall, Forall_nil, Forall_cons
+from pico.Syntax use Loc, value, Null_a, Iot, heap
+from pico.Typing use not_in, NoDup, ND_nil, ND_cons
+
+pub data edge_path (h : heap) : Loc → Loc → List Loc → Type 0 where
+  ep_nil : {i : Loc} → edge_path h i i []
+  ep_cons : {i j k : Loc} {ns : List Loc} → heap_edge h i j → edge_path h j k ns → edge_path h i k (j ∷ ns)
+
+pub edge_path_app : {h : heap} {i j k : Loc} {ns ms : List Loc} →
+  edge_path h i j ns → edge_path h j k ms → edge_path h i k (ns ++ ms)
+edge_path_app ep_nil r = r
+edge_path_app (ep_cons e p) r = ep_cons e (edge_path_app p r)
+
+pub edge_path_tail : {h : heap} {i j k : Loc} {ns : List Loc} →
+  edge_path h i k (j ∷ ns) → edge_path h j k ns
+edge_path_tail (ep_cons e p) = p
+
+pub reachable_edge_path : {h : heap} {i j : Loc} → reachable h i j → (ns : List Loc) × edge_path h i j ns
+reachable_edge_path (rch_heap d) = ([], ep_nil)
+reachable_edge_path {j = j} (rch_step {o} {f} d g s) = (j ∷ [], ep_cons (o, f, g, s, d) ep_nil)
+reachable_edge_path (rch_trans p r) =
+  let l = reachable_edge_path p in
+  let u = reachable_edge_path r in
+  (l.0 ++ u.0, edge_path_app l.1 u.1)
+
+pub edge_path_suffix : {h : heap} {i j k : Loc} {ns ms : List Loc} (pre : List Loc) →
+  edge_path h i k ns → (i ∷ ns) ≡ (pre ++ (j ∷ ms)) → edge_path h j k ms
+edge_path_suffix {i = i} {j} {ns = ns} {ms} [] p eq =
+  let a1 : i ≡ j = cc eq in let b : ns ≡ ms = cc eq in rw (← a1) (rw (← b) p)
+edge_path_suffix (x ∷ []) ep_nil eq = absurd cc
+edge_path_suffix (x ∷ y ∷ ys) ep_nil eq = absurd cc
+edge_path_suffix (x ∷ xs) (ep_cons e p) eq = edge_path_suffix xs p (cc eq)
+
+pub edge_path_nodes_dom : {h : heap} {i j : Loc} {ns : List Loc} →
+  edge_path h i j ns → i < length h → Forall (λ x. x < length h) (i ∷ ns)
+edge_path_nodes_dom ep_nil d = Forall_cons d Forall_nil
+edge_path_nodes_dom (ep_cons e p) d = Forall_cons d (edge_path_nodes_dom p e.4)
+
+abbrev pub reachable_in : heap → ℕ → Loc → Loc → Type 0
+reachable_in h zero i j = i ≡ j
+reachable_in h (suc n) i j = (i ≡ j) ⊎ ((k : Loc) × heap_edge h i k × reachable_in h n k j)
+
+pub edge_path_reachable_in : {h : heap} {i j : Loc} {ns : List Loc} (n : ℕ) →
+  edge_path h i j ns → length ns ≤ n → reachable_in h n i j
+edge_path_reachable_in zero ep_nil d = refl
+edge_path_reachable_in zero (ep_cons e p) d = absurd omega
+edge_path_reachable_in (suc n) ep_nil d = inl refl
+edge_path_reachable_in (suc n) (ep_cons {j = k} e p) d = inr (k, e, edge_path_reachable_in n p omega)
+
+pub reachable_in_reachable : {h : heap} (n : ℕ) {i j : Loc} → i < length h → reachable_in h n i j → reachable h i j
+reachable_in_reachable zero d eq = rw (← eq) (rch_heap d)
+reachable_in_reachable (suc n) d (inl eq) = rw (← eq) (rch_heap d)
+reachable_in_reachable (suc n) d (inr p) = rch_trans (heap_edge_reachable p.1) (reachable_in_reachable n p.1.4 p.2)
+
+pub exists_in_list_dec : {A : Type 0} (P : A → Type 0) → ((x : A) → Dec (P x)) → (xs : List A) →
+  Dec ((x : A) × member x xs × P x)
+exists_in_list_dec P d xs = elim (find_in_list_dec P d xs) [
+  inl p ↦ yes p | inr f ↦ no (λ p. f p.0 p.1 p.2) ]
+
+pub value_eq_dec : (x y : value) → Dec (x ≡ y)
+value_eq_dec Null_a Null_a = yes refl
+value_eq_dec Null_a (Iot i) = no (λ e. absurd cc)
+value_eq_dec (Iot i) Null_a = no (λ e. absurd cc)
+value_eq_dec (Iot i) (Iot j) = elim (ℕ_discrete i j) [
+  yes e ↦ yes (rw e refl) | no f ↦ no (λ e. f (cc e)) ]
+
+abbrev simple : heap → Loc → Loc → Type 0
+simple h i k = (ns : List Loc) × edge_path h i k ns × NoDup (i ∷ ns)
+
+-- Finding a repeated source lets us drop the whole cycle before that occurrence.
+cut_cycle : {h : heap} (i : Loc) {j k : Loc} {ns : List Loc} →
+  edge_path h j k ns → NoDup (j ∷ ns) → not_in i (j ∷ ns) ⊎ simple h i k
+cut_cycle i {j} ep_nil d = elim (ℕ_discrete i j) [
+  yes e ↦ inr (rw e ([], ep_nil, d)) | no ne ↦ inl (ne, tt) ]
+cut_cycle i {j} {ns = ns} (ep_cons e p) (ND_cons a1 b) = elim (ℕ_discrete i j) [
+  yes eq ↦ inr (rw eq (ns, ep_cons e p, ND_cons a1 b))
+  | no ne ↦ elim (cut_cycle i p b) [ inl w ↦ inl (ne, w) | inr r ↦ inr r ] ]
+
+pub edge_path_simplify : {h : heap} {i k : Loc} {ns : List Loc} → edge_path h i k ns → simple h i k
+edge_path_simplify ep_nil = ([], ep_nil, ND_cons tt ND_nil)
+edge_path_simplify {i = i} (ep_cons {j = j} e p) =
+  let s = edge_path_simplify p in
+  elim (cut_cycle i s.1 s.2) [ inl w ↦ (j ∷ s.0, ep_cons e s.1, ND_cons w s.2) | inr r ↦ r ]
+
+-- Delete the maximum permissible index. At most one element is lost.
+trim : (n : ℕ) (xs : List ℕ) → NoDup xs → Forall (λ x. x < suc n) xs →
+  (ys : List ℕ) × NoDup ys × Forall (λ x. x < n) ys × (length xs ≤ suc (length ys)) ×
+    ((i : ℕ) → not_in i xs → not_in i ys) × (not_in n xs → length xs ≤ length ys)
+trim n [] ND_nil Forall_nil = ([], ND_nil, Forall_nil, omega, λ i w. tt, λ w. omega)
+trim n (x ∷ xs) (ND_cons a1 b) (Forall_cons d ds) =
+  let p = trim n xs b ds in
+  elim (ℕ_discrete x n) [
+    yes e ↦ (p.0, p.1, p.2, let le = p.5 (rw (← e) a1) in omega, λ i w. p.4 i w.1, λ w. absurd (w.0 (sym e)))
+    | no ne ↦ (x ∷ p.0, ND_cons (p.4 x a1) p.1, Forall_cons omega p.2,
+      let le = p.3 in omega, λ i w. (w.0, p.4 i w.1), λ w. let le = p.5 w.1 in omega) ]
+
+distinct_bound : (n : ℕ) (xs : List ℕ) → NoDup xs → Forall (λ x. x < n) xs → length xs ≤ n
+distinct_bound zero [] d ds = omega
+distinct_bound zero (x ∷ xs) d (Forall_cons lt ds) = absurd omega
+distinct_bound (suc n) xs d ds = let p = trim n xs d ds in
+  let le = p.3 in let bound = distinct_bound n p.0 p.1 p.2 in omega
+
+pub simple_edge_path_length : {h : heap} {i j : Loc} {ns : List Loc} →
+  edge_path h i j ns → NoDup (i ∷ ns) → i < length h → length ns < length h
+simple_edge_path_length {h} {i} {ns = ns} p d lt =
+  let bound = distinct_bound (length h) (i ∷ ns) d (edge_path_nodes_dom p lt) in omega

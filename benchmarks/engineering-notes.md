@@ -361,5 +361,28 @@ establish Rocq's separate results quantified over arbitrary live histories.
 The macOS script now checks each AnTT module with imports and no cache.
 The Lib module only reexports modules. Data, record, abbreviation and
 unfoldable declarations count as definitions. Other top-level signatures
-count as results. The auxiliary count includes older declarations whose
-statement correspondence has not yet been recorded in the mapping.
+count as results. The auxiliary count includes all such signatures without
+a mapped Rocq result, including private helpers.
+
+### AnTT reachability, confinement and regressions
+
+ReachDecision uses a constructive Warshall recurrence. At stage n the
+permitted intermediate locations are strictly below n. The base case
+requires an in-domain identity or a heap edge. This matters for invalid
+heap locations. The split on the last pivot gives a decision procedure
+without enumerating lists of paths. It recomputes subproblems and has no
+memoization, so verification time says little about running it on large heaps.
+
+Paths independently checks Rocq's list-indexed path and fuel lemmas.
+When the source occurs again in a simplified tail, cutting directly to
+that suffix gives a simple path. Deleting the greatest allowed index from
+a duplicate-free list loses at most one element. Induction on the bound
+then proves the strict heap-size bound on the number of edges.
+
+Confinement follows the evaluation derivation, including exceptional
+outcomes. Updated edges and fresh objects have separate cases. A location
+outside the initial reachable region keeps its old object. Regression
+checks all three constructor instantiations, five operational examples
+and eight well-formedness examples. Rejecting a mutable receiver override
+under an RDM bound is a proof by elimination of the impossible qualifier
+subtyping judgment.

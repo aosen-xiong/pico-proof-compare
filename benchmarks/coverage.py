@@ -1,5 +1,6 @@
 """Report reviewed coverage and reject stale source measurements. No prover required."""
 import csv
+import re
 from hashlib import sha256
 from pathlib import Path
 
@@ -31,6 +32,12 @@ for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Da
     mappings = [r for r in inventory if r[system.lower()]]
     names = {r["module"] + "." + r["name"] for r in mappings}
     assert len(names) == sum(int(r["mapped"]) for r in rows), system
+    if system == "AnTT":
+        exports = {module + "." + name for module, file in sources.items()
+                   for name in re.findall(r"^pub ([\w']+) +:", file.read_text(), re.M)}
+        targets = {r["antt"] for r in mappings}
+        assert targets <= exports, sorted(targets - exports)
+        assert len(targets) == len(mappings), "Repeated AnTT target"
     covered[system] = names
     auxiliary = sum(int(r["auxiliary"]) for r in rows)
     print(f"{system} covers {len(names)} results including {len(names & public)}/{len(public)} public results"

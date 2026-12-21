@@ -1,0 +1,89 @@
+from Prim.Native.Nat use zero, suc, ◌<◌
+from native.List use length
+from native.Decide use ℕ_discrete, dec_lt
+from std.List use List, [], ◌∷◌
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl
+from std.Logic use ◌≢◌, ◌⊎◌, inl, inr
+from pico.Bigstep use reachable, rch_heap, rch_step, rch_trans, heap_edge, heap_edge_reachable, reachable_target_dom
+from pico.Helpers use runtime_getObj
+from pico.Subtyping use gget
+from pico.Syntax use Loc, value, Null_a, Iot, Obj, heap
+
+-- Warshall closure indexed by the number of permitted intermediate locations.
+abbrev via : heap → Loc → Loc → Loc → Type 0
+via h zero i j = ((i ≡ j) × (i < length h)) ⊎ heap_edge h i j
+via h (suc n) i j = via h n i j ⊎ (via h n i n × via h n n j)
+
+join : (h : heap) (n i j k : Loc) → j < n → via h n i j → via h n j k → via h n i k
+join h zero i j k d a1 b = absurd omega
+join h (suc n) i j k d (inl p) (inl q1) =
+  elim (ℕ_discrete j n) [
+    yes eq ↦ inr (rw eq at p, rw eq at q1)
+    | no ne ↦ inl (join h n i j k omega p q1) ]
+join h (suc n) i j k d (inl p) (inr q1) =
+  inr (elim (ℕ_discrete j n) [ yes eq ↦ rw eq at p | no ne ↦ join h n i j n omega p q1.0 ], q1.1)
+join h (suc n) i j k d (inr p) (inl q1) =
+  inr (p.0, elim (ℕ_discrete j n) [ yes eq ↦ rw eq at q1 | no ne ↦ join h n n j k omega p.1 q1 ])
+join h (suc n) i j k d (inr p) (inr q1) = inr (p.0, q1.1)
+
+direct : (h : heap) (n i j : Loc) → via h zero i j → via h n i j
+direct h zero i j p = p
+direct h (suc n) i j p = inl (direct h n i j p)
+
+complete : {h : heap} {i j : Loc} → reachable h i j → via h (length h) i j
+complete {h} {i} (rch_heap d) = direct h (length h) i i (inl (refl, d))
+complete {h} {i} {j} (rch_step {o} {f} d get slot) = direct h (length h) i j (inr (o, f, get, slot, d))
+complete {h} {i} {j} (rch_trans {j = k} p q1) =
+  join h (length h) i k j (reachable_target_dom p) (complete p) (complete q1)
+
+sound : (h : heap) (n i j : Loc) → via h n i j → reachable h i j
+sound h zero i j (inl p) = rw (← p.0) (rch_heap p.1)
+sound h zero i j (inr e) = heap_edge_reachable e
+sound h (suc n) i j (inl p) = sound h n i j p
+sound h (suc n) i j (inr p) = rch_trans (sound h n i n p.0) (sound h n n j p.1)
+
+either_dec : {A B : Type 0} → Dec A → Dec B → Dec (A ⊎ B)
+either_dec (yes a1) b = yes (inl a1)
+either_dec (no na) (yes b) = yes (inr b)
+either_dec (no na) (no nb) = no (λ p. elim p [ inl a1 ↦ na a1 | inr b ↦ nb b ])
+
+pair_dec : {A B : Type 0} → Dec A → Dec B → Dec (A × B)
+pair_dec (no na) b = no (λ p. na p.0)
+pair_dec (yes a1) (no nb) = no (λ p. nb p.1)
+pair_dec (yes a1) (yes b) = yes (a1, b)
+
+field_dec : (vs : List value) (j : Loc) → Dec ((f : Loc) × (gget vs f ≡ some (Iot j)))
+field_dec [] j = no (λ p. absurd (cc p.1))
+field_dec (v ∷ vs) j =
+  elim (value_dec v j) [
+    yes eq ↦ yes (zero, rw eq refl)
+    | no ne ↦ elim (field_dec vs j) [
+      yes p ↦ yes (suc p.0, p.1)
+      | no bad ↦ no (λ p. reject ne bad p.0 p.1) ] ]
+  where
+    value_dec : (u : value) (i : Loc) → Dec (u ≡ Iot i)
+    value_dec Null_a i = no (λ e. absurd cc)
+    value_dec (Iot k) i = elim (ℕ_discrete k i) [ yes e ↦ yes (rw e refl) | no n ↦ no (λ e. n cc) ]
+    reject : v ≢ Iot j → (((g : Loc) × (gget vs g ≡ some (Iot j))) → ⊥) →
+      (f : Loc) → gget (v ∷ vs) f ≡ some (Iot j) → ⊥
+    reject ne bad zero e = ne cc
+    reject ne bad (suc f) e = bad (f, e)
+
+pub heap_edge_dec : (h : heap) (i j : Loc) → Dec (heap_edge h i j)
+heap_edge_dec h i j = step (runtime_getObj h i) refl
+  where
+    step : (z : Option Obj) → runtime_getObj h i ≡ z → Dec (heap_edge h i j)
+    step none eq = no (λ p. absurd (cc (eq, p.2)))
+    step (some o) eq =
+      elim (pair_dec (field_dec o.fields_map j) (dec_lt j (length h))) [
+        yes p ↦ yes (o, p.0.0, eq, p.0.1, p.1)
+        | no n ↦ no (λ p. let e : o ≡ p.0 = cc (eq, p.2) in n ((p.1, rw e p.3), p.4)) ]
+
+via_dec : (h : heap) (n i j : Loc) → Dec (via h n i j)
+via_dec h zero i j = either_dec (pair_dec (ℕ_discrete i j) (dec_lt i (length h))) (heap_edge_dec h i j)
+via_dec h (suc n) i j = either_dec (via_dec h n i j) (pair_dec (via_dec h n i n) (via_dec h n n j))
+
+pub reachable_dec : (h : heap) (i j : Loc) → Dec (reachable h i j)
+reachable_dec h i j =
+  elim (via_dec h (length h) i j) [ yes p ↦ yes (sound h (length h) i j p) | no n ↦ no (λ r. n (complete r)) ]

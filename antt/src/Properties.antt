@@ -1,0 +1,166 @@
+from Prim.Native.Nat use zero, suc, ◌<◌
+from native.List use length
+from native.Decide use ℕ_discrete
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl, subst
+from std.Logic use ◌≢◌
+from std.Bool use true
+from pico.Bigstep use get_this_var_mapping, r_muttype, r_basetype, write_at, update_field, vpa_mutability_runtime_bound_agree, wf_rtypeuse, wf_renv, wf_heap, wf_r_typable, typed_value, wf_r_config, OK, eval_stmt, uncons_map
+from pico.Extension use eval_ext, address
+from pico.Helpers use runtime_getObj, runtime_getVal, static_getType, static_getType_list, update, update_same, update_diff, runtime_getObj_dom, gget_Some, gget_last2, Forall, Forall_cons, Forall2, Forall2_nil, Forall2_cons, bound
+from pico.Locals use get_this_var_mapping_update_nonzero
+from pico.Subtyping use gget, base_subtype
+from pico.Syntax use q_c, a, qualified_type, s_env, stmt, field_def, method_scope, method_def, class_table, q_r, Loc, value, Iot, r_env, set_vars, Obj, set_fields_map, heap
+from pico.Targets use method_body_well_typed_by_find, base_object
+from pico.Typing use CollectFields, FL_Found, sf_assignability_rel, wf_stypeuse, FindMethodWithName, stmt_typing, stmt_typing_wf_env, wf_method, wf_class_table, field_lookup_deterministic_rel, sf_assignability_deterministic_rel, field_inheritance_subtyping, sf_assignability_subtyping
+from pico.ViewpointAdaptation use vpa_mutability_qq_abstract_state, vpa_mutability_qq_readonly_state, vpa_mutability_tt_abstract_state, vpa_mutability_tt_readonly_state
+
+abbrev use_ok : class_table → qualified_type → Type 0
+use_ok CT t = wf_stypeuse CT t.sqtype t.sctype
+
+split_first : {A : Type 0} (P : A → Type 0) {x : A} {xs : List A} → Forall P (x ∷ xs) → P x × Forall P xs
+split_first P (Forall_cons p ps) = (p, ps)
+
+pub wf_method_sig_types : {CT : class_table} {c : Loc} {d : method_def} → wf_method CT c d →
+  use_ok CT d.msignature.mreceiver × Forall (use_ok CT) d.msignature.mparams
+wf_method_sig_types {CT} w = split_first (use_ok CT) (stmt_typing_wf_env w.1.1.1.0).1
+
+pub method_sig_wf_receiver_by_find : {CT : class_table} {c m : Loc} {d : method_def} →
+  wf_class_table CT → c < length CT → FindMethodWithName CT c m d → use_ok CT d.msignature.mreceiver
+method_sig_wf_receiver_by_find {CT} w dom look =
+  (split_first (use_ok CT) (stmt_typing_wf_env (method_body_well_typed_by_find w dom look).1).1).0
+
+pub method_sig_wf_parameters_by_find : {CT : class_table} {c m : Loc} {d : method_def} →
+  wf_class_table CT → c < length CT → FindMethodWithName CT c m d → Forall (use_ok CT) d.msignature.mparams
+method_sig_wf_parameters_by_find {CT} w dom look =
+  (split_first (use_ok CT) (stmt_typing_wf_env (method_body_well_typed_by_find w dom look).1).1).1
+
+pub runtime_getObj_app_left : (h : heap) (o : Obj) (i : Loc) (u : Obj) → i < length h → runtime_getObj h i ≡ some u →
+  runtime_getObj (h ++ (o ∷ [])) i ≡ some u
+runtime_getObj_app_left h o i u dom get = rw (gget_last2 h o i dom) get
+
+pub r_basetype_in_dom : {CT : class_table} {h : heap} {i c : Loc} → wf_heap CT h → r_basetype h i ≡ some c → c < length CT
+r_basetype_in_dom {CT} {h} {i} {c} wh base =
+  let o = base_object h i c base in
+  let z = wh i (runtime_getObj_dom i o.0 h o.1) in
+  let p = rw o.1 at z in
+  let info = p.0 in
+  step o.0.rt_type.rqtype (bound CT c) (subst (wf_rtypeuse CT o.0.rt_type.rqtype) o.2 info)
+  where
+    step : (k : q_r) (b : Option q_c) →
+      elim b [ none ↦ ⊥ | some u ↦ (c < length CT) × (vpa_mutability_runtime_bound_agree k u ≡ true) ] → c < length CT
+    step k none bad = absurd bad
+    step k (some u) ok = ok.0
+
+pub sq_vpa_tt_eq_qq_abstract_state : (t u : qualified_type) →
+  (vpa_mutability_tt_abstract_state t u).sqtype ≡ vpa_mutability_qq_abstract_state t.sqtype u.sqtype
+unfolding vpa_mutability_tt_abstract_state
+sq_vpa_tt_eq_qq_abstract_state t u = refl
+
+pub sq_vpa_tt_eq_qq_readonly_state : (t u : qualified_type) →
+  (vpa_mutability_tt_readonly_state t u).sqtype ≡ vpa_mutability_qq_readonly_state t.sqtype u.sqtype
+unfolding vpa_mutability_tt_readonly_state
+sq_vpa_tt_eq_qq_readonly_state t u = refl
+
+pub collect_fields_consistent_through_runtime_static : {CT : class_table} {c d f : Loc} {fs gs : List field_def} {a1 b : field_def} →
+  wf_class_table CT → base_subtype CT c d → CollectFields CT c fs → CollectFields CT d gs →
+  gget fs f ≡ some a1 → gget gs f ≡ some b → a1 ≡ b
+collect_fields_consistent_through_runtime_static w sub cf cg p q1 =
+  field_lookup_deterministic_rel (FL_Found cf p) (field_inheritance_subtyping sub (FL_Found cg q1))
+
+pub sf_assignability_consistent_subtype : {CT : class_table} {c d f : Loc} {a1 a2 : a} →
+  wf_class_table CT → base_subtype CT c d → sf_assignability_rel CT c f a1 → sf_assignability_rel CT d f a2 → a1 ≡ a2
+sf_assignability_consistent_subtype w sub p q1 = sf_assignability_deterministic_rel p (sf_assignability_subtyping sub q1)
+
+pub correspondence_to_typable : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} {i j l : Loc} {t : qualified_type} {k : q_r} →
+  get_this_var_mapping r.vars ≡ some l → r_muttype h l ≡ some k →
+  ((x : Loc) → x < length Γ → (u : qualified_type) → gget Γ x ≡ some u →
+    elim (runtime_getVal r x) [ none ↦ ⊥ | some v ↦ typed_value CT h u k v ]) →
+  i < length Γ → gget Γ i ≡ some t → runtime_getVal r i ≡ some (Iot j) → wf_r_typable CT h j t k
+correspondence_to_typable {i = i} {t = t} addr mu corr1 dom st val = let z = corr1 i dom t st in rw val at z
+
+pub Forall2_from_nth : {A B : Type 0} (P : A → B → Type 0) (xs : List A) (ys : List B) →
+  length xs ≡ length ys → ((i : Loc) (x : A) (y : B) → i < length xs → gget xs i ≡ some x → gget ys i ≡ some y → P x y) →
+  Forall2 P xs ys
+Forall2_from_nth P [] [] len get = Forall2_nil
+Forall2_from_nth P [] (y ∷ ys) len get = absurd omega
+Forall2_from_nth P (x ∷ xs) [] len get = absurd omega
+Forall2_from_nth P (x ∷ xs) (y ∷ ys) len get =
+  Forall2_cons (get zero x y omega refl refl) (Forall2_from_nth P xs ys omega (λ i u v dom. get (suc i) u v omega))
+
+pub get_this_var_mapping_update_vars_nonzero : (r : r_env) (x : Loc) (v : value) → x ≢ zero →
+  get_this_var_mapping (set_vars r (update x v r.vars)).vars ≡ get_this_var_mapping r.vars
+get_this_var_mapping_update_vars_nonzero r x v = get_this_var_mapping_update_nonzero r.vars x v
+pub eval_stmt_preserves_receiver_addr_typed_backwards : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} {i : Loc} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' →
+  get_this_var_mapping r'.vars ≡ some i → get_this_var_mapping r.vars ≡ some i
+eval_stmt_preserves_receiver_addr_typed_backwards w ty ev e = rw (address ty ev) e
+
+pub eval_stmt_preserves_receiver_addr_mapping_eq : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' →
+  get_this_var_mapping r.vars ≡ get_this_var_mapping r'.vars
+eval_stmt_preserves_receiver_addr_mapping_eq w ty ev = address ty ev
+
+pub eval_stmt_preserves_receiver_addr_eq_loc' : {CT : class_table} {Γ Δ : s_env} {mt : method_scope} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} {i j : Loc} →
+  wf_r_config CT Γ r h → stmt_typing CT Γ mt s Δ → eval_stmt CT r h s OK r' h' →
+  get_this_var_mapping r.vars ≡ some i → get_this_var_mapping r'.vars ≡ some j → i ≡ j
+eval_stmt_preserves_receiver_addr_eq_loc' w ty ev p q1 = cc (p, q1, address ty ev)
+
+pub eval_stmt_preserves_r_muttype_backwards : {CT : class_table} {r : r_env} {h : heap}
+  {s : stmt} {r' : r_env} {h' : heap} {i : Loc} {k : q_r} →
+  eval_stmt CT r h s OK r' h' → r_muttype h' i ≡ some k → i < length h → r_muttype h i ≡ some k
+eval_stmt_preserves_r_muttype_backwards {h = h} {i = i} ev mu dom =
+  let u = gget_Some h i dom in
+  let v = eval_ext ev i u.0 u.1 in
+  rw u.1 (rw (v.1, v.2) at mu)
+
+pub get_this_exists_from_wf_r_config : {CT : class_table} {Γ : s_env} {r : r_env} {h : heap} →
+  wf_r_config CT Γ r h → (i : Loc) × (get_this_var_mapping r.vars ≡ some i)
+get_this_exists_from_wf_r_config w = (w.2.1.0, w.2.1.1)
+
+pub receiver_mutability_exists_from_bound : (h : heap) (i : Loc) → i < length h → (k : q_r) × (r_muttype h i ≡ some k)
+receiver_mutability_exists_from_bound h i d = let z = gget_Some h i d in (z.0.rt_type.rqtype, rw z.1 refl)
+
+pub receiver_mutability_exists_wf_renv : {CT : class_table} {r : r_env} {h : heap} {i : Loc} →
+  wf_renv CT r h → get_this_var_mapping r.vars ≡ some i → (k : q_r) × (r_muttype h i ≡ some k)
+receiver_mutability_exists_wf_renv {h = h} {i = i} w addr =
+  let eq : i ≡ w.1.0 = cc (w.1.1, addr) in receiver_mutability_exists_from_bound h i (rw eq w.1.2)
+
+pub r_muttype_update_field_preserve : (h : heap) (x f : Loc) (v : value) (i : Loc) →
+  r_muttype (update_field h x f v) i ≡ r_muttype h i
+r_muttype_update_field_preserve h x f v i = step (runtime_getObj h x) refl
+  where
+    step : (z : Option Obj) → runtime_getObj h x ≡ z → r_muttype (write_at h x f v z) i ≡ r_muttype h i
+    step none eq = refl
+    step (some o) obj =
+      let new = set_fields_map o (update f v o.fields_map) in
+      elim (ℕ_discrete x i) [
+        yes eq ↦ rw (← eq, update_same x new h (runtime_getObj_dom x o h obj), obj) refl
+        | no ne ↦ rw (update_diff x i new h ne) refl ]
+
+pub r_muttype_app_preserve_old : (h : heap) (o : Obj) (i : Loc) → i < length h → r_muttype (h ++ (o ∷ [])) i ≡ r_muttype h i
+r_muttype_app_preserve_old h o i dom = rw (gget_last2 h o i dom) refl
+
+pub r_muttype_app_preserve_old_Some : (h : heap) (o : Obj) (i : Loc) (k : q_r) → i < length h →
+  r_muttype (h ++ (o ∷ [])) i ≡ some k → r_muttype h i ≡ some k
+r_muttype_app_preserve_old_Some h o i k dom mu = rw (r_muttype_app_preserve_old h o i dom) at mu
+
+pub static_getType_list_nth_zs : (Γ : s_env) (zs : List Loc) (ts : s_env) (i : Loc) (t : qualified_type) →
+  static_getType_list Γ zs ≡ some ts → gget ts i ≡ some t → (x : Loc) × (gget zs i ≡ some x) × (static_getType Γ x ≡ some t)
+static_getType_list_nth_zs Γ [] ts i t st get =
+  let e : ts ≡ [] = cc in let bad = rw e at get in absurd cc
+static_getType_list_nth_zs Γ (x ∷ xs) ts zero t st get =
+  let u = uncons_map (static_getType Γ x) (static_getType_list Γ xs) ts st in
+  let p = rw u.4 at get in (x, refl, cc (u.2, p))
+static_getType_list_nth_zs Γ (x ∷ xs) ts (suc i) t st get =
+  let u = uncons_map (static_getType Γ x) (static_getType_list Γ xs) ts st in
+  static_getType_list_nth_zs Γ xs u.1 i t u.3 (rw u.4 at get)
+
+pub static_getType_list_index_strong : (Γ : s_env) (zs : List Loc) (ts : s_env) (i x : Loc) (t : qualified_type) →
+  static_getType_list Γ zs ≡ some ts → gget zs i ≡ some x → gget ts i ≡ some t → static_getType Γ x ≡ some t
+static_getType_list_index_strong Γ zs ts i x t st p get =
+  let z = static_getType_list_nth_zs Γ zs ts i t st get in cc (p, z.1, z.2)

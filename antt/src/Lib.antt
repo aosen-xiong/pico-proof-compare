@@ -27,3 +27,8 @@ pub mod LabelEnter
 pub mod LabelReturn
 pub mod LabelProof
 pub mod Readonly
+pub mod ReachDecision
+pub mod Confinement
+pub mod Properties
+pub mod Paths
+pub mod Regression

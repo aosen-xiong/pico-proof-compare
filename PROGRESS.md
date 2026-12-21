@@ -1,6 +1,6 @@
 # PICO progress
 
-Lean 4.37.0 and Dafny 4.11.0 each check all five requested milestones. The Rocq snapshot at
+Lean 4.37.0, Dafny 4.11.0 and AnTT 3237c14 each check all five requested milestones. The Rocq snapshot at
 228ea9f remains unchanged. Coverage is by mathematical statement, with
 the different readonly proof described in the [engineering log](benchmarks/engineering-notes.md).
 
@@ -12,7 +12,7 @@ the different readonly proof described in the [engineering log](benchmarks/engin
 | Type soundness | 8 | preservation_pico and well_typed_no_mutation_exp |
 | State preservation | 31 | Abstract, concrete, readonly and transitive state |
 | Additional checks | 27 | Execution confinement and 16 examples and regressions |
-| Total | 254 | Plus 78 Lean and 95 Dafny auxiliary results |
+| Total | 254 | Plus 78 Lean, 95 Dafny and 208 AnTT auxiliary declarations |
 
 ## Coverage boundaries
 
@@ -21,9 +21,9 @@ Rocq files. The [import graph](spec/dependencies.dot) points from prerequisite
 to consumer. The [rendered graph](spec/dependencies-reduced.svg) omits
 transitively redundant edges.
 
-Lean and Dafny each cover 18 of the 20 entries in the Rocq public manifest, including
+Lean, Dafny and AnTT each cover 18 of the 20 entries in the Rocq public manifest, including
 every top-level theorem listed in the Rocq README. Two public results about
-the reference proof machinery have no direct counterpart in either port.
+the reference proof machinery have no direct counterpart in these three ports.
 
 - PotentialCapability.successful_stmt_preserves_potential_history
 - ProtectedFieldPreservation.successful_stmt_preserves_protected_field
@@ -31,8 +31,9 @@ the reference proof machinery have no direct counterpart in either port.
 The remaining 343 unmapped names consist of 317 results about capabilities,
 histories, frames and their supporting constructions, plus 26 tactic-library
 results. They are not claimed as translated. The alternative proofs in
-[FrameColors.lean](lean/Pico/FrameColors.lean) and
-[FrameColors.dfy](dafny/FrameColors.dfy) establish the state guarantees
+[FrameColors.lean](lean/Pico/FrameColors.lean),
+[FrameColors.dfy](dafny/FrameColors.dfy) and
+[LabelProof.antt](antt/src/LabelProof.antt) establish the state guarantees
 without adding runtime rules or premises. Cross-system correspondence is
 manually reviewed. No machine-checked equivalence between provers is claimed.
 
@@ -48,10 +49,11 @@ python3 benchmarks/compare-lean.py
 python3 benchmarks/check.py
 python3 benchmarks/measure-rocq.py
 python3 benchmarks/check-dafny.py
+python3 benchmarks/check-ports.py
 python3 benchmarks/coverage.py
 ```
 
-The three measurement commands refresh [results.csv](benchmarks/results.csv).
+The four measurement commands refresh [results.csv](benchmarks/results.csv).
 Rocq runs in a temporary copy. The Lean audit rejects unapproved axioms.
 The 212 concrete adaptation equations are reduced by both native kernels.
 
@@ -69,7 +71,7 @@ above use a separate stack of proof witnesses to reason about suspended
 callers. The history theorem preserves the live history invariant. The
 field theorem uses that invariant to preserve a field at a protected
 location. Both quantify over admissible histories, including nonempty
-stacks. The Lean and Dafny proofs track frame labels instead. They prove
+stacks. The Lean, Dafny and AnTT proofs track frame labels instead. They prove
 the four requested state results without establishing equivalence of
 these two auxiliary invariants.
 
@@ -78,11 +80,11 @@ these two auxiliary invariants.
 Agda 2.9.0 checks the 46 Phase 1 results in safe mode and all 212 adaptation
 equations. Run `make agda` and `python3 benchmarks/compare-agda.py`.
 
-AnTT at 3237c14 checks 570 declarations in 29 modules on macOS arm64
+AnTT at 3237c14 checks 677 declarations in 34 modules on macOS arm64
 with zero holes. The native checker verifies statement preservation, exclusion
 of mutation exceptions, and all four state-preservation theorems. The AnTT
-column records 76 reviewed mappings including 16/20 public statements.
-See [coverage](antt/NEXT-STAGE.md) for the separate source-name inventory.
+column records 254 reviewed mappings including 18/20 public statements.
+See [coverage](antt/NEXT-STAGE.md) for the per-file mapping counts.
 The proof uses nested frame labels and leaves the big-step judgment unchanged.
 Run `make antt-native` locally. The second kernel requires Linux and has
 only checked the earlier 347-declaration snapshot.

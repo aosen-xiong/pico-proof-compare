@@ -12,43 +12,51 @@ Typing.antt and Dispatch.antt together cover all 49 named Typing.v lemmas. Dispa
 
 Targets.antt derives runtime signature refinement and scope equality, verifies the selected body has a typing derivation and proves typed_safe_call_runtime_no_mutable_roots. Calls.static_frame checks the values against the statically selected signature. Frames.refinement_preserves_callee_frame transfers that configuration to the dynamic signature. Calls.typed_call_target pairs it with the declaration and body typing.
 
-The current macOS native check covers 570 declarations with zero holes, including Override, Frames and Calls. All modules added since the Linux run still need a Linux dual-kernel run.
+The current macOS native check covers 677 declarations with zero holes, including Override, Frames and Calls. All modules added since the Linux run still need a Linux dual-kernel run.
 
 ## Named theorem inventory
 
-The following counts compare source names with public declarations. They do not mechanically verify cross-theory equivalence.
+The table counts reviewed mappings for each file, including examples and
+regressions. A zero means the inventory has no mapped statement for that file.
+The complete list is in [theorem-mapping.csv](../spec/theorem-mapping.csv).
 
-- AbstractStatePreservation.v — 7/7 matching names
-- AuthorityCapability.v — 0/1 matching names
-- AuthorityHistory.v — 0/23 matching names
-- Bigstep.v — 20/20 matching names
-- ComponentColoring.v — 0/13 matching names
-- ConcreteState.v — 6/6 matching names
-- ConcreteStatePreservation.v — 1/1 matching names
-- ExecutionConfinement.v — 0/11 matching names
-- ForwardCapabilityHistory.v — 0/37 matching names
-- Helpers.v — 32/32 matching names
-- LibTactics.v — 0/25 matching names
-- LiveCapabilityStack.v — 0/49 matching names
-- MutableCapability.v — 0/19 matching names
-- PotentialCapability.v — 0/1 matching names
-- PotentialCapabilityAtomic.v — 0/47 matching names
-- PotentialCapabilityCore.v — 0/31 matching names
-- PotentialCapabilityPrivate.v — 0/23 matching names
-- PotentialCapabilityRDMPop.v — 0/37 matching names
-- PotentialCapabilityResume.v — 0/1 matching names
-- Preservation.v — 6/6 matching names
-- Properties.v — 32/57 matching names
-- ProtectedFieldPreservation.v — 0/4 matching names
-- ProtectionHistory.v — 0/27 matching names
-- Reachability.v — 3/16 matching names
-- ReadonlyHelper.v — 6/6 matching names
-- ReadonlyNoMutation.v — 1/1 matching names
-- ReadonlyStatePreservation.v — 7/7 matching names
-- Subtyping.v — 7/6 matching names
-- Tactics.v — 0/1 matching names
-- TransitiveStatePreservation.v — 3/3 matching names
-- Typing.v — 49/49 matching names
-- ViewpointAdaptation.v — 7/1 matching names
-- WFNOMutationEXP.v — 2/2 matching names
-- WatchedFrames.v — 0/4 matching names
+| Rocq file | AnTT mappings | Reference results |
+|---|---:|---:|
+| AbstractStatePreservation.v | 7 | 7 |
+| AuthorityCapability.v | 0 | 1 |
+| AuthorityHistory.v | 0 | 23 |
+| Bigstep.v | 20 | 20 |
+| ComponentColoring.v | 0 | 13 |
+| ConcreteState.v | 6 | 6 |
+| ConcreteStatePreservation.v | 1 | 1 |
+| ExecutionConfinement.v | 11 | 11 |
+| ForwardCapabilityHistory.v | 0 | 37 |
+| Helpers.v | 32 | 32 |
+| LibTactics.v | 0 | 25 |
+| LiveCapabilityStack.v | 0 | 49 |
+| MutableCapability.v | 0 | 19 |
+| ObjectCreationExamples.v | 3 | 3 |
+| PotentialCapability.v | 0 | 1 |
+| PotentialCapabilityAtomic.v | 0 | 47 |
+| PotentialCapabilityCore.v | 0 | 31 |
+| PotentialCapabilityPrivate.v | 0 | 23 |
+| PotentialCapabilityRDMPop.v | 0 | 37 |
+| PotentialCapabilityResume.v | 0 | 1 |
+| Preservation.v | 6 | 6 |
+| Properties.v | 57 | 57 |
+| ProtectedFieldPreservation.v | 0 | 4 |
+| ProtectionHistory.v | 0 | 27 |
+| Reachability.v | 16 | 16 |
+| ReadonlyHelper.v | 6 | 6 |
+| ReadonlyNoMutation.v | 1 | 1 |
+| ReadonlyStatePreservation.v | 7 | 7 |
+| SemanticsRegression.v | 5 | 5 |
+| Subtyping.v | 7 | 7 |
+| Tactics.v | 0 | 1 |
+| TransitiveStatePreservation.v | 3 | 3 |
+| Typing.v | 49 | 49 |
+| ViewpointAdaptation.v | 7 | 7 |
+| WFNOMutationEXP.v | 2 | 2 |
+| WatchedFrames.v | 0 | 4 |
+| WellformednessRegression.v | 8 | 8 |
+| Total | 254 | 597 |

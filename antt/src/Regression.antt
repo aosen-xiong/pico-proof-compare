@@ -1,0 +1,174 @@
+from Prim.Native.Nat use zero, suc, ◌<◌
+from native.List use length
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl
+from std.Logic use ◌≢◌
+from pico.Bigstep use get_this_var_mapping, r_muttype, wf_heap, typed_value, wf_r_config, OK, MUTATIONEXP, NPE, runtime_vpa_assignability, put, eval_stmt, SBS_Skip, SBS_FldWrite_NPE, SBS_FldWrite_MUTATIONEXP, SBS_New, SBS_Seq, SBS_Seq_NPE_first, SBS_Seq_MUTATIONEXP_first
+from pico.Helpers use runtime_getObj, getVal, runtime_getVal, static_getType, runtime_lookup_list, Forall_nil, Forall_cons, Forall2_nil, Forall2_cons
+from pico.Subtyping use q_refl, q_rd, find_class, base_refl, qtype_sub, qtype_refl
+from pico.Syntax use var, method_name, class_name, q, Mut, Imm, RDM, RO, Lost, q_f, RDM_f, RO_f, q_c, Mut_c, Imm_c, RDM_c, a, Final, RDA, qualified_type, Build_qualified_type, s_env, stmt, SSkip, SFldWrite, SNew, SSeq, field_def, constructor_sig, method_scope, AbstractState, ReadonlyState, method_sig, class_def, class_table, q_r, Mut_r, Loc, value, Null_a, Iot, r_env, Obj, heap
+from pico.Typing use CF_Object, CF_Inherit, sf_assignability_rel, wf_field, qc2q, vpa_mutability_constructor_param, method_override_compatible, stmt_typing, S_New, wf_constructor, ND_nil, WFObjectDef, wf_class_table
+from pico.ViewpointAdaptation use vpa_mutability_qq_abstract_state, vpa_mutability_bound, vpa_mutability_constructor_fld, vpa_mutability_runtime, vpa_mutability_object_creation
+
+pub allocation_then_skip_executes : {CT : class_table} {r r' : r_env} {h h' : heap} {x c i : var}
+  {qc : q_c} {ys : List var} {ctx adapted : q_r} {vs : List value} {o : Obj} →
+  runtime_getVal r zero ≡ some (Iot i) → runtime_lookup_list r ys ≡ some vs → r_muttype h i ≡ some ctx →
+  vpa_mutability_object_creation ctx qc ≡ adapted →
+  o ≡ record { rt_type = record { rqtype = adapted; rctype = c }; fields_map = vs } →
+  h' ≡ (h ++ (o ∷ [])) → r' ≡ put r x (Iot (length h)) →
+  eval_stmt CT r h (SSeq (SNew x qc c ys) SSkip) OK r' h'
+allocation_then_skip_executes g l m e obj hp env =
+  rw env (rw hp (rw obj (rw (← e) (SBS_Seq (SBS_New g l m) SBS_Skip))))
+
+pub field_write_npe_executes : {CT : class_table} {r : r_env} {h : heap} {x f y : var} →
+  runtime_getVal r x ≡ some Null_a → eval_stmt CT r h (SFldWrite x f y) NPE r h
+field_write_npe_executes g = SBS_FldWrite_NPE g
+
+pub field_write_mutation_exception_executes : {CT : class_table} {r : r_env} {h : heap}
+  {x f y i : var} {o : Obj} {aa : a} {v w : value} →
+  runtime_getVal r x ≡ some (Iot i) → runtime_getObj h i ≡ some o → getVal o.fields_map f ≡ some v →
+  sf_assignability_rel CT o.rt_type.rctype f aa → runtime_getVal r y ≡ some w →
+  runtime_vpa_assignability o.rt_type.rqtype aa ≡ Final → eval_stmt CT r h (SFldWrite x f y) MUTATIONEXP r h
+field_write_mutation_exception_executes g l m u v1 f1 = SBS_FldWrite_MUTATIONEXP g l m u v1 f1
+
+pub sequence_propagates_npe : {CT : class_table} {r r' : r_env} {h h' : heap} {s t : stmt} →
+  eval_stmt CT r h s NPE r' h' → eval_stmt CT r h (SSeq s t) NPE r' h'
+sequence_propagates_npe ev = SBS_Seq_NPE_first ev
+
+pub sequence_propagates_mutation_exception : {CT : class_table} {r r' : r_env} {h h' : heap} {s t : stmt} →
+  eval_stmt CT r h s MUTATIONEXP r' h' → eval_stmt CT r h (SSeq s t) MUTATIONEXP r' h'
+sequence_propagates_mutation_exception ev = SBS_Seq_MUTATIONEXP_first ev
+
+abbrev ty : q → qualified_type
+ty u = Build_qualified_type u 0
+
+abbrev cls : q_c → class_name → Option class_name → List field_def → constructor_sig → class_def
+cls k i parent fs cs = record {
+  signature = record { class_qualifier = k; cname = i; super = parent };
+  body = record { fields = fs; constructor = record { csignature = cs }; methods = [] } }
+
+abbrev ex_ctor : constructor_sig
+ex_ctor = record { cqualifier = RDM_c; cparams = ty RDM ∷ [] }
+abbrev ex_CT : class_table
+ex_CT = cls RDM_c 0 none [] ex_ctor ∷ []
+abbrev env : q → s_env
+env u = ty RDM ∷ ty u ∷ ty RO ∷ []
+
+new_example : (k : q_c) → qc2q k ≢ Lost → vpa_mutability_bound (qc2q k) RDM_c ≡ qc2q k →
+  vpa_mutability_constructor_param k (ty RDM) ≡ ty (qc2q k) →
+  stmt_typing ex_CT (env (qc2q k)) ReadonlyState (SNew 2 k 0 (1 ∷ [])) (env (qc2q k))
+unfolding vpa_mutability_bound
+new_example k good bound_eq param =
+  S_New {Tx = ty RO} {Tthis = ty RDM} {ats = ty (qc2q k) ∷ []} {cs = ex_ctor}
+    (omega, Forall_cons (q_refl (λ e. absurd cc), omega)
+      (Forall_cons (rw bound_eq (q_refl good), omega) (Forall_cons (q_rd, omega) Forall_nil)))
+    refl refl refl refl (λ e. absurd cc) bound_eq
+    (Forall2_cons (rw param (qtype_refl omega good)) Forall2_nil)
+    (qtype_sub omega omega q_rd (base_refl omega))
+
+pub object_creation_rdm_constructor_rdm_instantiation :
+  stmt_typing ex_CT (env RDM) ReadonlyState (SNew 2 RDM_c 0 (1 ∷ [])) (env RDM)
+unfolding vpa_mutability_bound vpa_mutability_qq_abstract_state
+object_creation_rdm_constructor_rdm_instantiation = new_example RDM_c (λ e. absurd cc) refl refl
+
+pub object_creation_rdm_constructor_imm_instantiation :
+  stmt_typing ex_CT (env Imm) ReadonlyState (SNew 2 Imm_c 0 (1 ∷ [])) (env Imm)
+unfolding vpa_mutability_bound vpa_mutability_qq_abstract_state
+object_creation_rdm_constructor_imm_instantiation = new_example Imm_c (λ e. absurd cc) refl refl
+
+pub object_creation_rdm_constructor_mut_instantiation :
+  stmt_typing ex_CT (env Mut) ReadonlyState (SNew 2 Mut_c 0 (1 ∷ [])) (env Mut)
+unfolding vpa_mutability_bound vpa_mutability_qq_abstract_state
+object_creation_rdm_constructor_mut_instantiation = new_example Mut_c (λ e. absurd cc) refl refl
+
+abbrev root_ctor : constructor_sig
+root_ctor = record { cqualifier = RDM_c; cparams = [] }
+abbrev root_class : class_def
+root_class = cls RDM_c 0 none [] root_ctor
+abbrev witness_CT : class_table
+witness_CT = root_class ∷ []
+
+pub witness_class_table_well_formed : wf_class_table witness_CT
+witness_class_table_well_formed =
+  (Forall_cons (WFObjectDef {C = 0} refl refl refl refl refl
+    (refl, (refl, (refl, (refl, CF_Object {d = root_class} refl refl)))) Forall_nil ND_nil) Forall_nil,
+   ((root_class, (refl, refl)), (parent_ok, name_ok)))
+  where
+    parent_ok : (i : class_name) (d : class_def) → 0 < i → find_class witness_CT i ≡ some d → d.signature.super ≢ none
+    parent_ok zero d lt g = absurd omega
+    parent_ok (suc i) d lt g = absurd cc
+    name_ok : (i : class_name) (d : class_def) → find_class witness_CT i ≡ some d → d.signature.cname ≡ i
+    name_ok zero d g = let eq : d ≡ root_class = cc g in rw eq refl
+    name_ok (suc i) d g = absurd cc
+
+abbrev fld : a → q_f → class_name → field_def
+fld aa u i = record { ftype = record { assignability = aa; mutability = u; f_base_type = i }; fname = 0 }
+
+pub readonly_field_with_mutable_bound_is_well_formed :
+  wf_field (root_class ∷ cls Mut_c 1 (some 0) [] root_ctor ∷ []) (fld Final RO_f 1)
+readonly_field_with_mutable_bound_is_well_formed = (q_rd, omega)
+
+abbrev sig : method_scope → method_name → q → q → List qualified_type → method_sig
+sig mt i rc ret ps = record { mscope = mt; mname = i; mreceiver = ty rc; mret = ty ret; mparams = ps }
+
+abbrev touch : q_c → Type 0
+touch k = method_override_compatible witness_CT k (sig AbstractState 0 Mut RO []) (sig AbstractState 0 RDM RO [])
+
+pub mutable_bound_allows_mutable_receiver_override : touch Mut_c
+unfolding vpa_mutability_qq_abstract_state
+mutable_bound_allows_mutable_receiver_override =
+  (refl, (refl, (qtype_refl omega (λ e. absurd cc), (Forall2_nil, q_refl (λ e. absurd cc)))))
+
+pub rdm_bound_rejects_mutable_receiver_override : touch RDM_c → ⊥
+unfolding vpa_mutability_qq_abstract_state
+rdm_bound_rejects_mutable_receiver_override ok = elim ok.1.1.1.1 [ ]
+
+pub behavioral_return_and_parameter_variance : method_override_compatible witness_CT Mut_c
+  (sig AbstractState 1 Mut Imm (ty RO ∷ [])) (sig AbstractState 1 RDM RO (ty Imm ∷ []))
+unfolding vpa_mutability_qq_abstract_state
+behavioral_return_and_parameter_variance =
+  (refl, (refl, (qtype_sub omega omega q_rd (base_refl omega),
+    (Forall2_cons (qtype_sub omega omega q_rd (base_refl omega)) Forall2_nil, q_refl (λ e. absurd cc)))))
+
+pub mutable_bound_allows_mutable_return_through_rdm_contract : method_override_compatible witness_CT Mut_c
+  (sig ReadonlyState 2 RO Mut []) (sig ReadonlyState 2 RDM RDM [])
+unfolding vpa_mutability_qq_abstract_state
+mutable_bound_allows_mutable_return_through_rdm_contract =
+  (refl, (refl, (qtype_refl omega (λ e. absurd cc), (Forall2_nil, q_rd))))
+
+abbrev imm_ctor : constructor_sig
+imm_ctor = record { cqualifier = Imm_c; cparams = ty RDM ∷ [] }
+abbrev imm_class : class_def
+imm_class = cls Imm_c 1 (some 0) (fld RDA RDM_f 0 ∷ []) imm_ctor
+
+pub rdm_constructor_parameter_is_adapted_with_immutable_field :
+  wf_constructor (root_class ∷ imm_class ∷ []) 1 imm_ctor
+unfolding vpa_mutability_bound vpa_mutability_constructor_fld vpa_mutability_qq_abstract_state
+rdm_constructor_parameter_is_adapted_with_immutable_field =
+  (refl, (Forall_cons (q_refl (λ e. absurd cc), omega) Forall_nil,
+    (fld RDA RDM_f 0 ∷ [], (CF_Inherit {parent = 0} {d = imm_class} {pf = []} {own = fld RDA RDM_f 0 ∷ []}
+      refl refl (CF_Object {d = root_class} refl refl) refl,
+      (refl, Forall2_cons (qtype_refl omega (λ e. absurd cc)) Forall2_nil)))))
+
+abbrev wh : heap
+wh = record { rt_type = record { rqtype = Mut_r; rctype = 0 }; fields_map = [] } ∷ []
+abbrev wr : r_env
+wr = record { vars = Iot 0 ∷ [] }
+
+pub witness_runtime_configuration_well_formed : wf_r_config witness_CT (ty RDM ∷ []) wr wh
+unfolding vpa_mutability_bound vpa_mutability_runtime
+witness_runtime_configuration_well_formed =
+  (witness_class_table_well_formed, heap_ok, (omega, (0, refl, omega), Forall_cons omega Forall_nil),
+    (omega, Forall_cons (q_refl (λ e. absurd cc), omega) Forall_nil), refl, vars_ok)
+  where
+    heap_ok : wf_heap witness_CT wh
+    heap_ok zero d = ((omega, refl), [], CF_Object {d = root_class} refl refl, refl, Forall2_nil)
+    heap_ok (suc i) d = absurd omega
+    vars_ok : (l : Loc) (ctx : q_r) → get_this_var_mapping wr.vars ≡ some l → r_muttype wh l ≡ some ctx →
+      (i : var) → i < 1 → (T : qualified_type) → static_getType (ty RDM ∷ []) i ≡ some T →
+      elim (runtime_getVal wr i) [ none ↦ ⊥ | some v ↦ typed_value witness_CT wh T ctx v ]
+    vars_ok l ctx g m zero d T s =
+      let eq : l ≡ 0 = cc g in let mu : ctx ≡ Mut_r = cc (rw eq at m) in
+      let t : T ≡ ty RDM = cc s in rw t (rw mu (base_refl omega, tt))
+    vars_ok l ctx g m (suc i) d T s = absurd omega
