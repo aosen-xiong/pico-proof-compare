@@ -20,7 +20,7 @@ version = subprocess.check_output([exe, "--version"], text=True).splitlines()[0]
 solver = "4.13.3"
 opts = [exe, "--z3version", solver, "--cache_checked_modules"]
 sources = [Path("fstar", "Pico." + name + ".fst")
-           for name in ("Syntax", "ViewpointAdaptation", "Helpers", "Subtyping", "Lookup", "Typing", "Dispatch", "Refinement", "Runtime", "Bigstep", "Reachability")]
+           for name in ("Syntax", "ViewpointAdaptation", "Helpers", "Subtyping", "Lookup", "Typing", "Dispatch", "Refinement", "Runtime", "Bigstep", "Reachability", "Properties")]
 assert set(sources) == set(Path("fstar").glob("*.fst"))
 mapping = [r["fstar"] for r in csv.DictReader(open("spec/theorem-mapping.csv")) if r["fstar"]]
 assert len(mapping) == len(set(mapping))
@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not re.search(r"\b(admit|assume|lax|admit_smt_queries|unsafe)\b|#(set|push)-options", text)
         assert text.startswith("module " + source.stem + "\n")
         mapped = {n for n in mapping if n.startswith(source.stem + ".")}
-        decls = list(re.finditer(r"^(?:noeq type|type|let(?: rec)?) (\w+)", text, re.M))
+        decls = list(re.finditer(r"^(?:noeq type|type|let(?: rec)?) ([\w']+)", text, re.M))
         proof = aux = defs = 0
         for i, match in enumerate(decls):
             block = text[match.start():decls[i+1].start() if i+1 < len(decls) else len(text)]

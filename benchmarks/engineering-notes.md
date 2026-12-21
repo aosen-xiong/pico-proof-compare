@@ -721,3 +721,8 @@ the finite-domain length bound justify searching up to the heap size.
 The decision returns either a witness or a function refuting a witness.
 Five normalization checks cover cycles, dangling references, an empty
 heap and two-edge traversal.
+
+The F* override proof transports the initial frame down a refinement
+chain and transports return witnesses back up the chain. The class index
+in a return witness is annotated explicitly since adapting a qualified
+type preserves the class while potentially changing the qualifier.

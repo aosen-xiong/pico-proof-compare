@@ -52,7 +52,7 @@ for system, pattern in [("Rocq", "rocq/*.v"), ("Lean", "lean/Pico/*.lean"), ("Da
         assert targets <= facts and len(targets) == len(names), targets - facts
     if system == "F*":
         exports = {module + "." + name for module, file in sources.items()
-                   for name in re.findall(r"^let (?:rec )?(\w+)", file.read_text(), re.M)}
+                   for name in re.findall(r"^let (?:rec )?([\w']+)", file.read_text(), re.M)}
         targets = {r[column] for r in mappings}
         assert targets <= exports and len(targets) == len(names), targets - exports
         print(f"F* covers {len(names)} results including {len(names & public)}/{len(public)} public results")
