@@ -726,3 +726,8 @@ The F* override proof transports the initial frame down a refinement
 chain and transports return witnesses back up the chain. The class index
 in a return witness is annotated explicitly since adapting a qualified
 type preserves the class while potentially changing the qualifier.
+
+HeapChange factors the two heap operations through a record of domain
+growth and preservation of runtime types at old indices. Field writes
+transport the changed slot and allocation constructs the fresh slot vector
+by simultaneous recursion over constructor and argument witnesses.
